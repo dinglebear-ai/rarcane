@@ -58,3 +58,17 @@ test("release-please paths transform both npm lockfile versions", () => {
   assert.equal(lockfile.version, next);
   assert.equal(lockfile.packages[""].version, next);
 });
+
+test("native hosted release checks architecture before packaging the binary", () => {
+  const workflow = fs.readFileSync(path.join(repoRoot, ".github/workflows/release.yml"), "utf8");
+  assert.match(workflow, /target: aarch64-apple-darwin\s+artifact: rarcane-macos-arm64\s+archive: rarcane-macos-arm64\.tar\.gz/);
+  assert.match(workflow, /runner: macos-15/);
+  const fileCheck = workflow.indexOf('file "$binary"');
+  const lipoCheck = workflow.indexOf('lipo -verify_arch arm64 "$binary"');
+  const stage = workflow.indexOf("Stage artifact and checksum");
+  assert.ok(fileCheck >= 0 && fileCheck < lipoCheck && lipoCheck < stage);
+  assert.match(workflow, /COPYFILE_DISABLE=1 tar/);
+  assert.match(workflow, /git merge-base --is-ancestor/);
+  assert.doesNotMatch(workflow, /uses: \.\/\.github\/actions\/setup-rust-kache/);
+  assert.doesNotMatch(workflow, /uses: actions\/cache@/);
+});

@@ -364,17 +364,9 @@ function supportedTargets(platform) {
   const tuples = [
     ["linux", "x64"],
     ["win32", "x64"],
+    ["darwin", "arm64"],
   ];
-  const targets = [];
-  for (const [osName, arch] of tuples) {
-    try {
-      const target = platform.targetFor(osName, arch);
-      targets.push({ osName, arch, target });
-    } catch (_) {
-      // Unsupported target; ignore.
-    }
-  }
-  return targets;
+  return tuples.map(([osName, arch]) => ({ osName, arch, target: platform.targetFor(osName, arch) }));
 }
 
 function requestHead(url, redirects = 0) {

@@ -20,9 +20,9 @@
 
 # ── Stage 1: Builder ──────────────────────────────────────────────────────────
 # TEMPLATE: Pin to a digest for reproducible builds:
-#   docker pull rust:1.97.1-slim-bookworm
-#   docker inspect --format '{{index .RepoDigests 0}}' rust:1.97.1-slim-bookworm
-FROM rust:1.97.1-slim-bookworm@sha256:99e09cb2284e2ddbb73a995deee3e91783fd04d177602ccf6eab326d778ee777 AS builder
+#   docker pull rust:1.99.1-slim-bookworm
+#   docker inspect --format '{{index .RepoDigests 0}}' rust:1.99.1-slim-bookworm
+FROM rust:1.99.1-slim-bookworm@sha256:f2c004e3d2d8b547e8cf7ffbc29205385f4e71d23e53e4e383065db5e9f822cd AS builder
 
 WORKDIR /app
 

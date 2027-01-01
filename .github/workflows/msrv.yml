@@ -12,7 +12,6 @@ permissions:
 env:
   # REQUIRED under a compile wrapper (kache).
   CARGO_INCREMENTAL: "0"
-  # Persistent per-runner zccache compile store.
 
 jobs:
   msrv:
@@ -20,12 +19,15 @@ jobs:
     runs-on: ci-pool-rust
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install Rust and kache
         uses: ./.github/actions/setup-rust-kache
         with:
-          toolchain: "1.97.1"
+          s3-endpoint: ${{ vars.KACHE_S3_ENDPOINT }}
+          toolchain: "1.99.1"
 
       - name: cargo check (MSRV)
         run: cargo check --all-targets --locked

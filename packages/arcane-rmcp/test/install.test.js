@@ -139,3 +139,38 @@ test("shell installer exits cleanly and removes its temporary directory", (t) =>
   assert.equal(fs.readFileSync(path.join(installDirectory, "rarcane"), "utf8"), "binary");
   assert.equal(fs.existsSync(installerDirectory), false, "EXIT trap should remove installer temp directory");
 });
+
+test("shell installer selects and verifies the native Apple Silicon archive", (t) => {
+  const directory = temporaryDirectory(t);
+  const fixture = path.join(directory, "fixture");
+  const install = path.join(directory, "bin");
+  fs.mkdirSync(fixture);
+  fs.writeFileSync(path.join(fixture, "rarcane"), "native-mac-fixture");
+  const archive = path.join(fixture, "rarcane-macos-arm64.tar.gz");
+  const checksum = `${archive}.sha256`;
+  assert.equal(spawnSync("tar", ["-C", fixture, "-czf", archive, "rarcane"], {
+    env: { ...process.env, COPYFILE_DISABLE: "1" },
+  }).status, 0);
+  const digest = crypto.createHash("sha256").update(fs.readFileSync(archive)).digest("hex");
+  fs.writeFileSync(checksum, `${digest}  ${path.basename(archive)}\n`);
+  const script = path.resolve(__dirname, "../../../scripts/install.sh");
+  const command = `
+    set -euo pipefail
+    source "$1"
+    ARCHIVE="$2"
+    CHECKSUM="$3"
+    INSTALL_DIR="$4"
+    uname() { case "$1" in -s) printf Darwin;; -m) printf arm64;; esac; }
+    download_file() {
+      case "$1" in
+        */rarcane-macos-arm64.tar.gz.sha256) cp "$CHECKSUM" "$2" ;;
+        */rarcane-macos-arm64.tar.gz) cp "$ARCHIVE" "$2" ;;
+        *) printf 'unexpected asset: %s\n' "$1" >&2; return 1 ;;
+      esac
+    }
+    main
+  `;
+  const result = spawnSync("bash", ["-c", command, "mac-fixture", script, archive, checksum, install], {encoding: "utf8"});
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(fs.readFileSync(path.join(install, "rarcane"), "utf8"), "native-mac-fixture");
+});

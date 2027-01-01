@@ -36,6 +36,7 @@ target_asset() {
   arch="$(uname -m)"
   case "${os}:${arch}" in
     linux:x86_64|linux:amd64) printf '%s-x86_64.tar.gz' "${BINARY_NAME}" ;;
+    darwin:arm64|darwin:aarch64) printf '%s-macos-arm64.tar.gz' "${BINARY_NAME}" ;;
     mingw*:x86_64|msys*:x86_64|cygwin*:x86_64) printf '%s-windows-x86_64.tar.gz' "${BINARY_NAME}" ;;
     *) printf 'error: unsupported platform %s/%s\n' "${os}" "${arch}" >&2; return 1 ;;
   esac
