@@ -157,7 +157,9 @@ test("attestation gate verifies every binary and archive and rejects tampering b
       const payload = `fixture ${name}`;
       const hash = crypto.createHash("sha256").update(payload).digest("hex");
       fs.writeFileSync(path.join(assets, name), payload);
-      fs.writeFileSync(path.join(assets, `${name}.sha256`), `${hash}  ${name}\n`);
+      // Native Windows GNU sha256sum writes the binary marker, unlike Linux/macOS.
+      const marker = name.includes("windows") ? "*" : " ";
+      fs.writeFileSync(path.join(assets, `${name}.sha256`), `${hash} ${marker}${name}\n`);
     }
     const step = stepCode("Require checksums and hosted build provenance for the immutable source");
     assert.notEqual(run(step, { MODE:"bad-attestation" }).status,0);
@@ -165,6 +167,15 @@ test("attestation gate verifies every binary and archive and rejects tampering b
     const valid = run(step);
     assert.equal(valid.status, 0, valid.stderr);
     assert.equal(fs.readFileSync(path.join(dir,"attestations"),"utf8").trim().split("\n").length, names.length);
+    const sidecar = path.join(assets,"rarcane-windows-x86_64.exe.sha256");
+    const checksum = fs.readFileSync(sidecar,"utf8");
+    for (const invalid of [checksum.replace("*", "**"), checksum.replace("rarcane-windows-x86_64.exe", "different.exe"), checksum.trim() + " extra\n"]) {
+      fs.writeFileSync(sidecar, invalid);
+      const rejected = run(step);
+      assert.notEqual(rejected.status, 0);
+      assert.match(rejected.stdout, /Invalid checksum metadata/);
+    }
+    fs.writeFileSync(sidecar,checksum);
     fs.writeFileSync(path.join(assets,names[0]), "tampered");
     assert.notEqual(run(step).status,0);
   });

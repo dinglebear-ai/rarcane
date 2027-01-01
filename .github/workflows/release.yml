@@ -306,8 +306,17 @@ jobs:
           cd dist/release-assets
           for asset in rarcane-linux-x86_64 rarcane-macos-arm64 rarcane-windows-x86_64.exe rarcane-x86_64.tar.gz rarcane-macos-arm64.tar.gz rarcane-windows-x86_64.tar.gz; do
             read -r digest listed extra < "$asset.sha256"
-            [[ "$digest" =~ ^[a-f0-9]{64}$ && "$listed" == "$asset" && -z "${extra:-}" ]]
-            test "$(sha256sum "$asset" | cut -d' ' -f1)" = "$digest"
+            # GNU sha256sum uses a leading '*' to mark binary mode, including
+            # the native Windows runner. This is not part of the filename.
+            listed="${listed#\*}"
+            [[ "$digest" =~ ^[a-f0-9]{64}$ && "$listed" == "$asset" && -z "${extra:-}" ]] || {
+              echo "::error::Invalid checksum metadata for $asset"
+              exit 1
+            }
+            test "$(sha256sum "$asset" | cut -d' ' -f1)" = "$digest" || {
+              echo "::error::SHA-256 mismatch for $asset"
+              exit 1
+            }
             gh attestation verify "$asset" --repo "$GITHUB_REPOSITORY" \
               --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
               --source-digest "$SOURCE_REF" --deny-self-hosted-runners
