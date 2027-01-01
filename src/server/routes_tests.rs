@@ -178,7 +178,11 @@ async fn oauth_token_enforces_read_and_write_action_scopes() {
             iat: now,
             jti: "route-test".into(),
             scope: crate::actions::READ_SCOPE.into(),
-            azp: String::new(),
+            azp: "oauth-client-fixture".into(),
+            nbf: None,
+            identity_issuer: Some("https://accounts.google.com".into()),
+            identity_credential_id: None,
+            grant_family: None,
         })
         .expect("token should issue");
 

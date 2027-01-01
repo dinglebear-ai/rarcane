@@ -312,7 +312,11 @@ fn oauth_setup_command(data_dir: &std::path::Path) -> Command {
         .env("RARCANE_MCP_PUBLIC_URL", "https://mcp.rarcane.test")
         .env("RARCANE_MCP_GOOGLE_CLIENT_ID", "test-client-id")
         .env("RARCANE_MCP_GOOGLE_CLIENT_SECRET", "test-client-secret")
-        .env("RARCANE_MCP_AUTH_ADMIN_EMAIL", "admin@rarcane.test");
+        .env("RARCANE_MCP_AUTH_ADMIN_EMAIL", "admin@rarcane.test")
+        .env(
+            "RARCANE_MCP_TOKEN_ENCRYPTION_KEY",
+            "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        );
     cmd
 }
 
@@ -421,6 +425,21 @@ fn oauth_missing_admin_email_produces_blocking_failure() {
     );
 }
 
+#[test]
+fn oauth_missing_encryption_key_blocks_setup() {
+    let dir = tempdir().unwrap();
+    let output = oauth_setup_command(dir.path())
+        .env_remove("RARCANE_MCP_TOKEN_ENCRYPTION_KEY")
+        .args(["setup", "plugin-hook", "--no-repair"])
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(
+        blocking_failure_codes(&output)
+            .contains(&"missing_or_invalid_oauth_encryption_key".to_owned())
+    );
+}
+
 // ── write_env OAuth branch (L28) ──────────────────────────────────────────────
 //
 // When `auth_mode = OAuth` with all OAuth fields set, `setup repair` must
@@ -464,5 +483,6 @@ fn setup_repair_oauth_writes_oauth_env_lines() {
         env_file.contains("RARCANE_MCP_AUTH_ADMIN_EMAIL=admin@rarcane.test"),
         ".env should contain RARCANE_MCP_AUTH_ADMIN_EMAIL"
     );
+    assert!(env_file.contains("RARCANE_MCP_TOKEN_ENCRYPTION_KEY=000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"));
     assert_env_file_mode(&data_dir.join(".env"));
 }

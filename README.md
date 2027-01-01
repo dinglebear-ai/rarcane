@@ -370,6 +370,8 @@ HTTP MCP auth policy:
 OAuth mode uses the `RARCANE_MCP_*` Google OAuth variables documented in
 `docs/CONFIG.md`.
 
+OAuth now requires a persistent `RARCANE_MCP_TOKEN_ENCRYPTION_KEY` (generate a unique 32-byte key using `openssl rand -hex 32`, store it securely in the environment and back it up). Existing OAuth deployments must configure this key before upgrading. Bearer and stdio modes are unchanged.
+
 OAuth mode is single-replica: client/session state and signing keys are local to
 one host. Do not run multiple OAuth replicas until those stores are externalized
 or safely shared.

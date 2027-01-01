@@ -109,7 +109,8 @@ mode = "bearer"
 # TEMPLATE: Must be reachable from Claude clients. Set in .env, not here.
 # public_url = "https://myservice.rarcane.com"
 
-# Google OAuth 2.0 credentials — ALWAYS set via .env, never here.
+# Google OAuth 2.0 credentials and mandatory RARCANE_MCP_TOKEN_ENCRYPTION_KEY
+# must be set via .env, never here.
 # RARCANE_MCP_GOOGLE_CLIENT_ID env var overrides this.
 # google_client_id = ""
 # RARCANE_MCP_GOOGLE_CLIENT_SECRET env var overrides this.
