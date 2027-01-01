@@ -61,6 +61,15 @@ publishes the exact npm tarball and verifies npm registry integrity before
 finalizing the original draft. It does not change release notes or retag an
 existing tag.
 
+The normal build requires the workflow revision (`GITHUB_SHA`) to equal
+the immutable release source. GitHub's OIDC attestation records the workflow
+revision, not the checked-out commit. Keep main at the release PR merge commit
+until the release workflow starts. If main advances before it starts, the
+workflow stops before building rather than publishing mismatched provenance.
+Retrying a newer main revision cannot repair that mismatch. Recover an existing
+draft only if its original source-attested assets are already staged; otherwise
+coordinate a fresh version release on main. Never move a tag or reset main.
+
 Configure npm trusted publishing for `@dinglebear/rarcane` using:
 
 - Organization: `dinglebear-ai`

@@ -13,8 +13,7 @@ const release = fs.readFileSync(path.join(root, ".github/workflows/release.yml")
 const caller = fs.readFileSync(path.join(root, ".github/workflows/release-please.yml"), "utf8");
 const SHA = "39f6e01498ac464a4838282883fdee5469df9c4e";
 
-function stepCode(name) {
-  const marker = `      - name: ${name}\n`;
+function stepCode(name, marker = `      - name: ${name}\n`) {
   const start = release.indexOf(marker);
   assert.ok(start >= 0, `missing step ${name}`);
   const next = release.indexOf("\n      - ", start + marker.length);
@@ -62,6 +61,7 @@ test("automatic and manual recovery keep the release-please.yml trusted caller a
   assert.match(release, /!inputs.recover_draft/);
   assert.match(release, /inputs.recover_draft && needs.stage-release-assets.result == 'skipped'/);
   assert.match(release, /npm run prepublishOnly/);
+  assert.match(release, /finalize-release:\n    needs: \[release-meta, npm\]\n    if: \$\{\{ !cancelled\(\) && needs.release-meta.result == 'success' && needs.npm.result == 'success' \}\}/);
 });
 
 test("finalization pins tag and target without editing draft notes, refuses moved tags and wrong drafts", () => {
@@ -162,5 +162,18 @@ test("attestation gate verifies every binary and archive and rejects tampering b
     assert.equal(fs.readFileSync(path.join(dir,"attestations"),"utf8").trim().split("\n").length, names.length);
     fs.writeFileSync(path.join(assets,names[0]), "tampered");
     assert.notEqual(run(step).status,0);
+  });
+});
+
+test("normal release requires the OIDC workflow revision to equal its source; recovery reuses existing attestations", () => {
+  withFixture(({ dir, run }) => {
+    const step = stepCode("Resolve draft release", "        name: Resolve draft release\n");
+    const env = { GITHUB_REF:"refs/heads/main", GITHUB_OUTPUT:path.join(dir,"outputs"), GITHUB_SHA:SHA, RECOVER_DRAFT:"false" };
+    assert.equal(run(step, env).status, 0);
+    const advanced = { ...env, GITHUB_SHA:"a".repeat(40) };
+    const rejected = run(step, advanced);
+    assert.notEqual(rejected.status, 0);
+    assert.match(rejected.stdout, /stop before building/);
+    assert.equal(run(step, { ...advanced, RECOVER_DRAFT:"true" }).status,0);
   });
 });

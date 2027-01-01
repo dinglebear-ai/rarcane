@@ -54,6 +54,7 @@ jobs:
           TAG_NAME: ${{ inputs.tag_name }}
           SOURCE_REF: ${{ inputs.source_ref }}
           RELEASE_ID: ${{ inputs.release_id }}
+          RECOVER_DRAFT: ${{ inputs.recover_draft }}
         run: |
           set -euo pipefail
           tag="$TAG_NAME"
@@ -64,6 +65,12 @@ jobs:
           test -n "$source_ref" || { echo "::error::source_ref is required"; exit 1; }
           [[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo "::error::tag_name must be a stable vMAJOR.MINOR.PATCH tag"; exit 1; }
           [[ "$source_ref" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::source_ref must be a full commit SHA"; exit 1; }
+          # Checkout does not change the OIDC source revision. Normal builds
+          # must execute at the same immutable commit as their release source.
+          if [[ "$RECOVER_DRAFT" == false && "$GITHUB_SHA" != "$source_ref" ]]; then
+            echo "::error::Release source differs from the workflow revision; stop before building. Recover only already-staged assets attested at the original source, or coordinate a new version release. Do not retag."
+            exit 1
+          fi
           {
             echo "tag_name=${tag}"
             echo "release_name=rarcane ${tag}"
@@ -365,6 +372,7 @@ jobs:
 
   finalize-release:
     needs: [release-meta, npm]
+    if: ${{ !cancelled() && needs.release-meta.result == 'success' && needs.npm.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
