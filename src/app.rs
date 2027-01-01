@@ -219,6 +219,12 @@ pub fn validate_service_action(
 }
 
 fn validate_request(spec: &crate::actions::ActionSpec, action: &ArcaneAction) -> Result<()> {
+    if !action.params.is_object() {
+        return Err(ValidationError::WrongType {
+            field: "params".into(),
+        }
+        .into());
+    }
     if spec.requires_env && action.env_id.as_deref().unwrap_or_default().is_empty() {
         return Err(ValidationError::MissingEnvId {
             action: action.action.clone(),

@@ -75,6 +75,7 @@ impl ArcaneClient {
         }
         let http = reqwest::ClientBuilder::new()
             .timeout(Duration::from_secs(30))
+            .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(ArcaneError::Build)?;
         Ok(Self {
@@ -134,19 +135,11 @@ impl ArcaneClient {
             bytes.extend_from_slice(&chunk);
         }
         if !status.is_success() {
-            let message = serde_json::from_slice::<Value>(&bytes)
-                .ok()
-                .and_then(|value| {
-                    value
-                        .get("message")
-                        .and_then(Value::as_str)
-                        .or_else(|| value.get("error").and_then(Value::as_str))
-                        .map(str::to_owned)
-                })
-                .unwrap_or_else(|| String::from_utf8_lossy(&bytes).into_owned());
             return Err(ArcaneError::Http {
                 status,
-                message: redact(&message),
+                message:
+                    "Upstream request was unsuccessful; inspect Arcane's activity log for details."
+                        .into(),
             });
         }
         if response
@@ -196,8 +189,4 @@ pub fn encode_path_segment(value: &str) -> String {
     url::form_urlencoded::byte_serialize(value.as_bytes())
         .collect::<String>()
         .replace('+', "%20")
-}
-
-fn redact(message: &str) -> String {
-    message.replace("X-API-Key", "[redacted-header]")
 }

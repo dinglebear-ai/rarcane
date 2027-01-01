@@ -285,3 +285,12 @@ async fn agent_lifecycle_uses_confirmed_fixed_action_on_wire() {
     assert_eq!(service.dispatch(&action).await.unwrap(), json!("ok"));
     server.join().unwrap();
 }
+
+#[test]
+fn rejects_non_object_params_before_dispatch() {
+    let action = ArcaneAction::from_mcp_args(
+        &json!({"action":"container","subaction":"list","envId":"test","params":[]}),
+    )
+    .unwrap();
+    assert!(validate_request(spec_for("container", Some("list")).unwrap(), &action).is_err());
+}
