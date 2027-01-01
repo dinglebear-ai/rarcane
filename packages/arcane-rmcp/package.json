@@ -1,6 +1,6 @@
 {
   "name": "@dinglebear/rarcane",
-  "version": "0.4.4",
+  "version": "0.5.0",
   "license": "AGPL-3.0-only",
   "description": "Arcane Docker and Compose management over MCP and CLI with authenticated stdio and HTTP.",
   "homepage": "https://rarcane.dinglebear.ai",
