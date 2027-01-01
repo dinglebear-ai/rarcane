@@ -64,13 +64,17 @@ test("native hosted release checks architecture before packaging the binary", ()
   assert.match(workflow, /target: aarch64-apple-darwin\s+artifact: rarcane-macos-arm64\s+archive: rarcane-macos-arm64\.tar\.gz/);
   assert.match(workflow, /runner: macos-15/);
   const fileCheck = workflow.indexOf('file "$binary"');
-  const lipoCheck = workflow.indexOf('lipo -verify_arch arm64 "$binary"');
+  const lipoCheck = workflow.indexOf('lipo "$binary" -verify_arch arm64');
   const stage = workflow.indexOf("Stage artifact and checksum");
   assert.ok(fileCheck >= 0 && fileCheck < lipoCheck && lipoCheck < stage);
   assert.match(workflow, /COPYFILE_DISABLE=1 tar/);
   assert.match(workflow, /git merge-base --is-ancestor/);
   assert.doesNotMatch(workflow, /uses: \.\/\.github\/actions\/setup-rust-kache/);
   assert.doesNotMatch(workflow, /uses: actions\/cache@/);
+  assert.match(workflow, /target: x86_64-pc-windows-msvc\s+artifact: rarcane-windows-x86_64\.exe\s+archive: rarcane-windows-x86_64\.tar\.gz\s+ext: "\.exe"\s+runner: windows-2025/);
+  assert.match(workflow, /cargo build --release --locked --target x86_64-pc-windows-msvc --bin rarcane/);
+  assert.match(workflow, /\.\/target\/x86_64-pc-windows-msvc\/release\/rarcane\.exe --version/);
+  assert.doesNotMatch(workflow, /cargo-xwin|cargo xwin/);
 });
 
 test("release version resolves explicit or inherited Cargo versions and fails closed with missing workspace metadata", () => {

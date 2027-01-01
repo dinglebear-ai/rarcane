@@ -108,6 +108,7 @@ jobs:
             artifact: rarcane-windows-x86_64.exe
             archive: rarcane-windows-x86_64.tar.gz
             ext: ".exe"
+            runner: windows-2025
           - target: aarch64-apple-darwin
             artifact: rarcane-macos-arm64
             archive: rarcane-macos-arm64.tar.gz
@@ -125,18 +126,16 @@ jobs:
         with:
           toolchain: "1.99.1"
           targets: ${{ matrix.target }}
-      - name: Install pinned cross toolchain
-        if: matrix.target == 'x86_64-pc-windows-msvc'
-        run: |
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends --yes llvm nasm
-          cargo install cargo-xwin --version 0.23.0 --locked
       - name: Build Linux binary
         if: matrix.target == 'x86_64-unknown-linux-gnu'
         run: cargo build --release --locked --target ${{ matrix.target }} --bin rarcane
-      - name: Build Windows binary
+      - name: Build native Windows binary
         if: matrix.target == 'x86_64-pc-windows-msvc'
-        run: cargo xwin build --release --locked --target ${{ matrix.target }} --bin rarcane
+        run: cargo build --release --locked --target x86_64-pc-windows-msvc --bin rarcane
+      - name: Verify native Windows binary
+        if: matrix.target == 'x86_64-pc-windows-msvc'
+        shell: bash
+        run: ./target/x86_64-pc-windows-msvc/release/rarcane.exe --version
       - name: Build native Apple Silicon binary
         if: matrix.target == 'aarch64-apple-darwin'
         run: cargo build --release --locked --target aarch64-apple-darwin --bin rarcane
@@ -147,7 +146,7 @@ jobs:
           set -euo pipefail
           binary=target/aarch64-apple-darwin/release/rarcane
           file "$binary" | grep -E 'Mach-O.*arm64'
-          lipo -verify_arch arm64 "$binary"
+          lipo "$binary" -verify_arch arm64
           "$binary" --version
       - name: Stage artifact and checksum
         shell: bash
