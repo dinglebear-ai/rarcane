@@ -164,7 +164,7 @@ The validator checks:
 - Claude, Codex, and Gemini manifests are valid JSON
 - plugin manifests do not contain a `version` field
 - manifests point to the shared `.mcp.json` and skills paths
-- shared MCP config launches the installed `rarcane mcp` stdio server
+- Claude and Codex configs launch the installed `rarcane mcp` stdio server, using their respective credential sources
 - Gemini config exposes the same `rarcane` HTTP server at `${settings.server_url}/mcp`
 - no manifest declares a `hooks` key and no `hooks/` directory is shipped
 - every skill has `name:` and `description:` frontmatter
@@ -176,7 +176,7 @@ template gates.
 
 ## Shared MCP Config
 
-Claude Code and Codex share `plugins/rarcane/.mcp.json`:
+Claude Code uses `plugins/rarcane/.mcp.json` with its plugin settings-to-environment mapping. Codex separately uses `plugins/rarcane/mcp.codex.json`:
 
 ```json
 {
@@ -190,7 +190,7 @@ Claude Code and Codex share `plugins/rarcane/.mcp.json`:
 }
 ```
 
-The installed binary resolves its existing configuration; no Claude-specific interpolation appears in the shared file. Gemini carries equivalent
+The installed binary resolves its existing configuration; no Claude-specific interpolation appears in the Codex file. Gemini carries equivalent
 HTTP MCP config directly in `gemini-extension.json` because its interpolation
 model is different.
 
@@ -304,7 +304,7 @@ When creating a real server from the template:
 
 1. Rename `rarcane`, `Arcane`, and `EXAMPLE` across plugin files.
 2. Update all three manifests with the real repository, description, author, keywords, and capability claims.
-3. Keep credential names aligned between Claude setup and Gemini settings. Codex reads existing local configuration; never embed secrets in the shared MCP file.
+3. Keep credential names aligned between Claude setup and Gemini settings. Codex reads existing local configuration; never embed secrets in either MCP file.
 4. Replace upstream credential fields such as `rarcane_api_url` and `rarcane_api_key`.
 5. Update `apply_plugin_options()` in `src/cli/setup.rs` to map service-specific plugin options into env vars.
 6. Implement `<binary> setup plugin-hook`, `--no-repair`, `check`, and `repair`.

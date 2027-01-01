@@ -24,26 +24,26 @@ plugins/rarcane/
 
 ## Platform manifests
 
-Claude Code discovers `.mcp.json`; Codex declares the same file through its
-`mcpServers` manifest field. Gemini maintains its separate HTTP configuration.
-Both Claude and Codex use the locally installed `rarcane` on PATH and share the
-same skill. Native Apple Silicon binaries are supported by the release installer.
+Claude Code discovers `.mcp.json` with the existing `userConfig`-to-environment
+mapping. Codex explicitly loads `mcp.codex.json` with no Claude-specific
+interpolation, using installed configuration instead. Gemini maintains its
+separate HTTP connection. All platforms share the service skill.
 
-**No `version` field in plugin manifests.** Marketplace versioning follows git.
+Both local MCP definitions use `rarcane mcp` on PATH. Native Apple Silicon
+binaries are supported by the release installer. Plugin manifests stay versionless.
 
 ## MCP connection
 
-The shared configuration runs the local stdio server:
+With Claude, configure API URL and API key using the plugin settings; the
+launcher passes those settings to the binary. For Codex, configure the
+installed binary with its existing environment or `~/.rarcane/.env`.
+The Codex file deliberately contains no credential placeholders:
 
 ```json
 {"mcpServers":{"rarcane":{"type":"stdio","command":"rarcane","args":["mcp"]}}}
 ```
 
-Configure the installed binary with its existing environment or `~/.rarcane/.env`
-before enabling the plugin. The shared config deliberately contains no
-host-specific interpolation or credentials. Use your client's explicit HTTP MCP
-configuration for an existing remote service. Credential settings are not a
-substitute for authenticating to the upstream API.
+Use explicit authenticated HTTP configuration for an existing remote service.
 
 ## Hooks
 
@@ -58,7 +58,7 @@ rarcane setup repair                    # apply fixes
 rarcane setup plugin-hook --no-repair   # contract audit, no mutation
 ```
 
-The on-demand setup command can read Claude plugin options and returns a structured JSON report. The shared stdio transport uses existing local configuration.
+The on-demand setup command can read Claude plugin options and returns a structured JSON report. Claude uses its mapped plugin settings; Codex uses existing local configuration.
 
 ## Monitors
 

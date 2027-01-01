@@ -36,5 +36,5 @@
     "email": "jmagar@users.noreply.github.com",
     "url": "https://github.com/jmagar"
   },
-  "mcpServers": "./.mcp.json"
+  "mcpServers": "./mcp.codex.json"
 }

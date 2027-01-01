@@ -87,6 +87,14 @@
       "description": "API key or bearer token for authenticating to the upstream Arcane API. Generate one in the Arcane admin panel. Maps to the RARCANE_API_KEY env var. Never stored in config.toml.",
       "sensitive": true,
       "default": ""
+    },
+    "token_encryption_key": {
+      "type": "string",
+      "title": "OAuth token encryption key",
+      "description": "Persistent 32-byte key required for hosted OAuth mode. Keep the configured key secure and stable.",
+      "sensitive": true,
+      "required": false,
+      "default": ""
     }
   }
 }
