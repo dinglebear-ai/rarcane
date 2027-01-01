@@ -72,6 +72,12 @@ def extract_scope_for_actions() -> dict[str, str]:
 
 def action_description(action: str) -> str:
     descriptions = {
+        "job": "List jobs, schedules and runs.",
+        "activity": "Inspect agent activities.",
+        "event": "Read agent events or global event statistics.",
+        "backup": "Read agent backup history and storage statistics.",
+        "updater": "Check updater status, history and overview.",
+        "swarm": "Inspect swarm status, nodes, services, tasks and stacks.",
         "status": "Return local server status without contacting Arcane.",
         "help": "Return the in-tool action reference. Public; no scope required.",
         "elicit_name": "Ask the MCP client for a name and return a greeting.",

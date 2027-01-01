@@ -37,6 +37,7 @@ pub mod testing {
 
     fn stub_service() -> ArcaneService {
         let client = ArcaneClient::new(&ArcaneConfig {
+            legacy_api: false,
             api_url: "http://localhost:1/stub".into(),
             api_key: "test".into(),
         })

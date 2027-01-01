@@ -17,6 +17,7 @@ pub struct ArcaneClient {
     http: reqwest::Client,
     base_url: String,
     api_key: String,
+    pub(crate) legacy_api: bool,
     permits: Arc<Semaphore>,
 }
 
@@ -25,6 +26,12 @@ const MAX_CONCURRENT_UPSTREAM_REQUESTS: usize = 16;
 
 #[derive(Debug, Error)]
 pub enum ArcaneError {
+    #[error("Arcane reported an operation failure in the progress stream")]
+    ProgressFailed,
+    #[error(
+        "Arcane progress stream ended without a completion marker; check activity before retrying"
+    )]
+    ProgressIncomplete,
     #[error("configuration error: {0}")]
     Config(&'static str),
     #[error("failed to build Arcane HTTP client")]
@@ -74,6 +81,7 @@ impl ArcaneClient {
             http,
             base_url: normalize_base_url(&cfg.api_url),
             api_key: cfg.api_key.clone(),
+            legacy_api: cfg.legacy_api,
             permits: Arc::new(Semaphore::new(MAX_CONCURRENT_UPSTREAM_REQUESTS)),
         })
     }
@@ -141,11 +149,38 @@ impl ArcaneClient {
                 message: redact(&message),
             });
         }
+        if response
+            .headers()
+            .get("content-type")
+            .and_then(|header| header.to_str().ok())
+            .is_some_and(|header| header.split(';').next() == Some("application/x-json-stream"))
+        {
+            return decode_progress(&bytes);
+        }
         if bytes.iter().all(u8::is_ascii_whitespace) {
             return Ok(Value::Null);
         }
         serde_json::from_slice(&bytes).map_err(ArcaneError::Decode)
     }
+}
+
+fn decode_progress(bytes: &[u8]) -> Result<Value, ArcaneError> {
+    let mut events = Vec::new();
+    for event in serde_json::Deserializer::from_slice(bytes).into_iter::<Value>() {
+        let event = event.map_err(ArcaneError::Decode)?;
+        if event
+            .get("error")
+            .is_some_and(|e| e.as_str().is_some_and(|s| !s.is_empty()))
+            || event["success"] == false
+        {
+            return Err(ArcaneError::ProgressFailed);
+        }
+        events.push(event);
+    }
+    if !events.last().is_some_and(|e| e["done"] == true) {
+        return Err(ArcaneError::ProgressIncomplete);
+    }
+    Ok(Value::Array(events))
 }
 
 fn normalize_base_url(raw: &str) -> String {
@@ -158,7 +193,9 @@ fn normalize_base_url(raw: &str) -> String {
 }
 
 pub fn encode_path_segment(value: &str) -> String {
-    url::form_urlencoded::byte_serialize(value.as_bytes()).collect()
+    url::form_urlencoded::byte_serialize(value.as_bytes())
+        .collect::<String>()
+        .replace('+', "%20")
 }
 
 fn redact(message: &str) -> String {

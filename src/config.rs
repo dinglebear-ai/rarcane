@@ -31,6 +31,8 @@ pub struct ArcaneConfig {
     pub api_url: String,
     /// API key or bearer token (RARCANE_API_KEY).
     pub api_key: String,
+    /// Keep the pre-v3 environment routes on older servers.
+    pub legacy_api: bool,
 }
 
 /// MCP HTTP server configuration.
@@ -334,6 +336,7 @@ impl Config {
 
         // Upstream service config
         env_str("RARCANE_API_URL", &mut config.rarcane.api_url);
+        env_bool("RARCANE_LEGACY_API", &mut config.rarcane.legacy_api)?;
         env_str("RARCANE_API_KEY", &mut config.rarcane.api_key);
 
         Ok(config)

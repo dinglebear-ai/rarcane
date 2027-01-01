@@ -78,3 +78,32 @@ async fn missing_action_is_rejected() {
         .expect_err("missing action should be rejected");
     assert!(error.to_string().contains("action is required"));
 }
+
+#[tokio::test]
+async fn v3_metadata_and_validation_before_network() {
+    let state = loopback_state();
+    let list = execute_tool_without_peer_for_test(
+        &state,
+        "arcane",
+        json!({"action":"help","subaction":"swarm"}),
+    )
+    .await
+    .unwrap();
+    assert!(
+        list["actions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|a| a["subaction"] == "nodes"
+                && a["requiresV3"] == true
+                && a["scope"] == "rarcane:read")
+    );
+    let err = execute_tool_without_peer_for_test(
+        &state,
+        "arcane",
+        json!({"action":"registry","subaction":"tags-list","id":"abc"}),
+    )
+    .await
+    .unwrap_err();
+    assert!(err.to_string().contains("repository"));
+}

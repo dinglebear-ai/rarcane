@@ -65,6 +65,7 @@ async fn rejects_an_upstream_response_declared_over_the_limit() {
         std::thread::sleep(std::time::Duration::from_millis(100));
     });
     let client = ArcaneClient::new(&ArcaneConfig {
+        legacy_api: false,
         api_url: format!("http://{address}"),
         api_key: "test".into(),
     })
@@ -79,4 +80,24 @@ async fn rejects_an_upstream_response_declared_over_the_limit() {
         "unexpected error: {error:?}"
     );
     server.join().expect("server thread should finish");
+}
+
+#[test]
+fn progress_requires_completion_and_rejects_errors() {
+    assert_eq!(
+        decode_progress(b"{\"activityId\":\"1\"}\n{\"done\":true}\n").unwrap()[1]["done"],
+        true
+    );
+    assert!(matches!(
+        decode_progress(br#"{"activityId":"1"}"#),
+        Err(ArcaneError::ProgressIncomplete)
+    ));
+    assert!(matches!(
+        decode_progress(br#"{"error":"failed"}"#),
+        Err(ArcaneError::ProgressFailed)
+    ));
+    assert!(matches!(
+        decode_progress(br#"{"done":true}{"#),
+        Err(ArcaneError::Decode(_))
+    ));
 }

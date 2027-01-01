@@ -247,17 +247,45 @@ most domains, a required `subaction`.
 | `status` | local bridge and Arcane config status | `rarcane:read` |
 | `elicit_name` | MCP elicitation demonstration | `rarcane:read` |
 | `scaffold_intent` | side-effect-free scaffold planning handoff | `rarcane:read` |
-| `environment` | `list`, `get`, `create`, `update`, `delete`, `test` | read/write |
-| `project` | `list`, `get`, `create`, `update`, `up`, `down`, `restart`, `pull`, `destroy`, `redeploy`, `build` | read/write |
-| `container` | `list`, `get`, `create`, `start`, `stop`, `restart`, `update`, `delete`, `stats` | read/write |
-| `image` | `list`, `get`, `pull`, `delete`, `prune`, `scan` | read/write |
-| `network` | `list`, `get`, `create`, `delete`, `prune` | read/write |
-| `volume` | `list`, `get`, `create`, `delete`, `prune`, `browse`, `list-backups`, `create-backup`, `delete-backup`, `restore`, `restore-files` | read/write |
-| `system` | `docker-info`, `prune`, `start-all`, `stop-all`, `convert` | read/write |
-| `image-update` | `check-all`, `check`, `check-batch`, `summary` | read |
-| `vulnerability` | `summary`, `list`, `scanner-status`, `ignore`, `unignore`, `list-ignored` | read/write |
-| `registry` | `list`, `get`, `create`, `update`, `delete`, `test` | read/write |
-| `gitops` | `list`, `get`, `create`, `update`, `delete`, `sync`, `status`, `browse` | read/write |
+| `environment` | `list`, `get`, `test`, `version`, `create`, `update`, `delete`, `sync` | read/write |
+| `project` | `list`, `get`, `counts`, `tags`, `references`, `revisions`, `runtime`, `updates`, `list-backups`, `backup-options`, `backup-policies`, `create`, `update`, `up`, `down`, `restart`, `pull`, `destroy`, `redeploy`, `build`, `archive`, `unarchive` | read/write |
+| `container` | `list`, `get`, `stats`, `processes`, `create`, `start`, `stop`, `restart`, `update`, `delete`, `pause`, `unpause` | read/write |
+| `image` | `list`, `get`, `counts`, `builds`, `build-status`, `history`, `pull`, `delete`, `prune`, `scan` | read/write |
+| `network` | `list`, `get`, `counts`, `topology`, `create`, `delete`, `prune` | read/write |
+| `volume` | `list`, `get`, `browse`, `list-backups`, `counts`, `sizes`, `usage`, `backup-policy`, `create`, `delete`, `prune`, `create-backup`, `delete-backup`, `restore`, `restore-files` | read/write |
+| `system` | `docker-info`, `convert`, `health`, `ready`, `disk-usage`, `temperatures`, `ports`, `upgrade-check`, `upgrade-job`, `prune`, `start-all`, `stop-all`, `start-stopped` | read/write |
+| `image-update` | `check-all`, `check`, `check-batch`, `summary`, `refs`, `release-notes` | read |
+| `vulnerability` | `summary`, `list`, `scanner-status`, `list-ignored`, `ignore`, `unignore` | read/write |
+| `registry` | `list`, `get`, `test`, `usage`, `repositories`, `tags-list`, `create`, `update`, `delete` | read/write |
+| `gitops` | `list`, `get`, `status`, `browse`, `backup-history`, `create`, `update`, `delete`, `sync` | read/write |
+| `job` | `list`, `schedules`, `runs` | read |
+| `activity` | `list`, `get` | read |
+| `event` | `list`, `stats` | read |
+| `backup` | `history`, `stats` | read |
+| `updater` | `status`, `overview`, `history` | read |
+| `swarm` | `status`, `nodes`, `node`, `node-tasks`, `services`, `service-tasks`, `stacks`, `stack`, `stack-tasks`, `stack-services`, `tasks` | read |
+
+### Arcane API versions
+
+Default routing targets [Arcane 3.6.0](https://github.com/getarcaneapp/arcane/tree/v3.6.0/backend/internal).
+Use an agent's ID for `envId`. For older installations set `RARCANE_LEGACY_API=true`
+or set `legacy_api = true` under `[rarcane]` in TOML. There is no automatic write retry.
+The help field `requiresV3` flags new actions unavailable in legacy mode.
+The bridge is an explicit operation list, not a general REST proxy.
+It does not expose every upstream endpoint (notably enrollment, credentials,
+interactive exec, binary downloads and multipart uploads).
+
+On v3, `offset`, `query` and `sort_order` map to `start`, `search` and `order`.
+For example:
+
+```sh
+rarcane call --action job --subaction list --env-id local
+rarcane call --action container --subaction list --env-id local --params-json '{"status":"running","limit":10}'
+```
+
+The [route fixture](tests/arcane-3.6-routes.txt) captures each action's method,
+path and fixed lifecycle command. Agent, resource and backup IDs are placeholders.
+Validate using `cargo test --lib v3_contract` without a live Docker host.
 
 Action specs in `src/actions.rs` and the generated schema notes in
 `docs/MCP_SCHEMA.md` are the source of truth for required parameters.
@@ -313,6 +341,7 @@ Containers read `/data/.env`, `/data/config.toml`, and process env.
 | Variable | Default | Purpose |
 |---|---|---|
 | `RARCANE_API_URL` | unset | Arcane API base URL. |
+| `RARCANE_LEGACY_API` | false | Use pre-v3 environment routes; v3-only operations are unavailable. |
 | `RARCANE_API_KEY` | unset | Arcane API key or bearer token. |
 | `RARCANE_MCP_HOST` | `127.0.0.1` | HTTP bind host. |
 | `RARCANE_MCP_PORT` | `40110` | HTTP bind port. |

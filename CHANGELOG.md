@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- 63 Arcane 3.6 actions, including jobs, activities, events, backups, updater, Swarm, resource counts and confirmed lifecycle controls.
+- Default to agent routes and fixed lifecycle commands. Older servers can use `RARCANE_LEGACY_API=true`.
+- Handle bounded JSON progress streams and report errors or missing completion markers. Accept image references as an alternative to resource IDs.
+
 ### Fixed
 
 - Keep Cargo Deny on the Rust toolchain baked into its isolated action image so offline runner jobs do not attempt a network install.

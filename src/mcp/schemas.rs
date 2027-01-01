@@ -99,13 +99,15 @@ fn action_rules() -> Vec<Value> {
             required.push(Value::from("envId"));
         }
         let environment_id_fallback = spec.action == "environment" && spec.id_label.is_some();
-        if spec.id_label.is_some() && !environment_id_fallback {
+        let accepts_ref=spec.action=="image-update" && subaction=="check";
+        if spec.id_label.is_some() && !environment_id_fallback && !accepts_ref {
             required.push(Value::from("id"));
         }
         if !spec.required_params.is_empty() {
             required.push(Value::from("params"));
         }
         let mut then = json!({"required": required});
+        if accepts_ref { then["anyOf"]=json!([{"required":["id"]},{"required":["params"],"properties":{"params":{"required":["imageRef"]}}}]); }
         if environment_id_fallback {
             then["anyOf"] = json!([
                 {"required": ["id"]},

@@ -42,6 +42,12 @@ python3 scripts/check-schema-docs.py --check
 | `vulnerability` | `rarcane:read` / `rarcane:write` | Inspect, ignore, and unignore vulnerability findings. |
 | `registry` | `rarcane:read` / `rarcane:write` | List, inspect, test, create, update, and delete registries. |
 | `gitops` | `rarcane:read` / `rarcane:write` | List, inspect, browse, sync, create, update, and delete GitOps entries. |
+| `job` | `rarcane:read` | List jobs, schedules and runs. |
+| `activity` | `rarcane:read` | Inspect agent activities. |
+| `event` | `rarcane:read` | Read agent events or global event statistics. |
+| `backup` | `rarcane:read` | Read agent backup history and storage statistics. |
+| `updater` | `rarcane:read` | Check updater status, history and overview. |
+| `swarm` | `rarcane:read` | Inspect swarm status, nodes, services, tasks and stacks. |
 
 ## Drift Rules
 

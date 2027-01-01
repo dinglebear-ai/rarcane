@@ -189,6 +189,7 @@ async fn upstream_passes_for_local_health_endpoint() {
 fn auth_config(host: &str) -> Config {
     Config {
         rarcane: ArcaneConfig {
+            legacy_api: false,
             api_url: "https://rarcane.test".into(),
             api_key: "secret".into(),
         },

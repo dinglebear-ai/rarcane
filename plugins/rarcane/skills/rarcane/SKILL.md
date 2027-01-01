@@ -27,17 +27,23 @@ mutation permission.
 
 | Domain | Typical Read Actions | Typical Write Actions |
 |---|---|---|
-| `environment` | `list`, `get`, `test` | `create`, `update`, `delete` |
-| `project` | `list`, `get` | `create`, `up`, `down`, `restart`, `pull`, `destroy`, `redeploy`, `build` |
-| `container` | `list`, `get`, `stats` | `create`, `start`, `stop`, `restart`, `update`, `delete` |
-| `image` | `list`, `get` | `pull`, `delete`, `prune`, `scan` |
-| `network` | `list`, `get` | `create`, `delete`, `prune` |
-| `volume` | `list`, `get`, `browse`, `list-backups` | `create`, `delete`, `prune`, backup and restore actions |
-| `system` | `docker-info`, `convert` | `prune`, `start-all`, `stop-all` |
-| `image-update` | `check-all`, `check`, `check-batch`, `summary` | none |
+| `environment` | `list`, `get`, `test`, `version` | `create`, `update`, `delete`, `sync` |
+| `project` | `list`, `get`, `counts`, `tags`, `references`, `revisions`, `runtime`, `updates`, `list-backups`, `backup-options`, `backup-policies` | `create`, `update`, `up`, `down`, `restart`, `pull`, `destroy`, `redeploy`, `build`, `archive`, `unarchive` |
+| `container` | `list`, `get`, `stats`, `processes` | `create`, `start`, `stop`, `restart`, `update`, `delete`, `pause`, `unpause` |
+| `image` | `list`, `get`, `counts`, `builds`, `build-status`, `history` | `pull`, `delete`, `prune`, `scan` |
+| `network` | `list`, `get`, `counts`, `topology` | `create`, `delete`, `prune` |
+| `volume` | `list`, `get`, `browse`, `list-backups`, `counts`, `sizes`, `usage`, `backup-policy` | `create`, `delete`, `prune`, `create-backup`, `delete-backup`, `restore`, `restore-files` |
+| `system` | `docker-info`, `convert`, `health`, `ready`, `disk-usage`, `temperatures`, `ports`, `upgrade-check`, `upgrade-job` | `prune`, `start-all`, `stop-all`, `start-stopped` |
+| `image-update` | `check-all`, `check`, `check-batch`, `summary`, `refs`, `release-notes` | none |
 | `vulnerability` | `summary`, `list`, `scanner-status`, `list-ignored` | `ignore`, `unignore` |
-| `registry` | `list`, `get`, `test` | `create`, `update`, `delete` |
-| `gitops` | `list`, `get`, `status`, `browse` | `create`, `update`, `delete`, `sync` |
+| `registry` | `list`, `get`, `test`, `usage`, `repositories`, `tags-list` | `create`, `update`, `delete` |
+| `gitops` | `list`, `get`, `status`, `browse`, `backup-history` | `create`, `update`, `delete`, `sync` |
+| `job` | `list`, `schedules`, `runs` | none |
+| `activity` | `list`, `get` | none |
+| `event` | `list`, `stats` | none |
+| `backup` | `history`, `stats` | none |
+| `updater` | `status`, `overview`, `history` | none |
+| `swarm` | `status`, `nodes`, `node`, `node-tasks`, `services`, `service-tasks`, `stacks`, `stack`, `stack-tasks`, `stack-services`, `tasks` | none |
 
 ## Safety
 

@@ -89,6 +89,7 @@ fn all_variants_are_distinct() {
 fn valid_config() -> Config {
     Config {
         rarcane: ArcaneConfig {
+            legacy_api: false,
             api_url: "https://rarcane.test/api".into(),
             api_key: "secret with spaces".into(),
         },
