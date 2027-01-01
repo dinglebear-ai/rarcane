@@ -41,7 +41,7 @@ The shared configuration runs the local stdio server:
 
 Configure the installed binary with its existing environment or `~/.rarcane/.env`
 before enabling the plugin. The shared config deliberately contains no
-host-specific interpolation or credentials. Use your client’s explicit HTTP MCP
+host-specific interpolation or credentials. Use your client's explicit HTTP MCP
 configuration for an existing remote service. Credential settings are not a
 substitute for authenticating to the upstream API.
 

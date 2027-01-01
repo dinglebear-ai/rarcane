@@ -292,3 +292,7 @@ just install-hooks
 ## Maintenance rule
 
 When adding, renaming, or changing a script, update this README and any Justfile recipe that calls it.
+
+### Operation schemas, plugin layout and native release installation
+
+`check-schema-docs.py --write` regenerates the named MCP operation contract; `--check` detects drift. `validate-plugin-layout.sh` checks the shared installed-binary stdio launcher and Codex MCP manifest path. `install.sh` selects a checksum-verified Linux x64 or native macOS arm64 archive for the current host. The installer runs only when explicitly invoked.
