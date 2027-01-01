@@ -164,7 +164,7 @@ The validator checks:
 - Claude, Codex, and Gemini manifests are valid JSON
 - plugin manifests do not contain a `version` field
 - manifests point to the shared `.mcp.json` and skills paths
-- shared MCP config exposes the `rarcane` HTTP server at `${user_config.server_url}/mcp`
+- shared MCP config launches the installed `rarcane mcp` stdio server
 - Gemini config exposes the same `rarcane` HTTP server at `${settings.server_url}/mcp`
 - no manifest declares a `hooks` key and no `hooks/` directory is shipped
 - every skill has `name:` and `description:` frontmatter
@@ -182,14 +182,15 @@ Claude Code and Codex share `plugins/rarcane/.mcp.json`:
 {
   "mcpServers": {
     "rarcane": {
-      "command": "npx",
-      "args": ["-y", "@dinglebear/rarcane", "mcp"]
+      "type": "stdio",
+      "command": "rarcane",
+      "args": ["mcp"]
     }
   }
 }
 ```
 
-The npm launcher resolves the published scoped package. Gemini carries equivalent
+The installed binary resolves its existing configuration; no Claude-specific interpolation appears in the shared file. Gemini carries equivalent
 HTTP MCP config directly in `gemini-extension.json` because its interpolation
 model is different.
 
@@ -211,9 +212,9 @@ Use this skill whenever you need to query or manage the Arcane service.
 ## Tier 1: MCP tool (preferred)
 Use when the rarcane MCP server is configured in your agent.
 
-rarcane(action="things")
-rarcane(action="thing", id="abc123")
-rarcane(action="help")          # always available, no auth required
+arcane_container_list(envId="default")
+arcane_container_get(envId="default", id="abc123")
+arcane_help()          # always available, no auth required
 
 ## Tier 2: CLI binary
 Use when MCP is unavailable but the binary is installed in $PATH.
@@ -303,7 +304,7 @@ When creating a real server from the template:
 
 1. Rename `rarcane`, `Arcane`, and `EXAMPLE` across plugin files.
 2. Update all three manifests with the real repository, description, author, keywords, and capability claims.
-3. Keep credential names aligned across Claude `userConfig`, Codex shared `.mcp.json`, and Gemini `settings`.
+3. Keep credential names aligned between Claude setup and Gemini settings. Codex reads existing local configuration; never embed secrets in the shared MCP file.
 4. Replace upstream credential fields such as `rarcane_api_url` and `rarcane_api_key`.
 5. Update `apply_plugin_options()` in `src/cli/setup.rs` to map service-specific plugin options into env vars.
 6. Implement `<binary> setup plugin-hook`, `--no-repair`, `check`, and `repair`.

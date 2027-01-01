@@ -2,7 +2,7 @@
 
 Arcane Docker and Compose management over MCP and CLI with authenticated stdio and HTTP.
 
-It exposes one MCP tool, `arcane`, plus the `rarcane` CLI. Agents can inspect
+It exposes 144 individually named MCP operations plus the `rarcane` CLI. Agents can inspect
 Arcane environments, manage compose projects, containers, images, networks,
 volumes, registries, GitOps syncs, image updates, vulnerability findings, and
 system operations through stdio MCP, Streamable HTTP MCP, or direct shell
@@ -11,7 +11,7 @@ commands.
 **30-second path:** set `RARCANE_API_URL` and `RARCANE_API_KEY`, then run
 `npx -y @dinglebear/rarcane status` -> start loopback HTTP with
 `RARCANE_MCP_HOST=127.0.0.1 npx -y @dinglebear/rarcane serve` -> call `tools/call` with
-`{"action":"status"}`.
+`{"name":"arcane_status","arguments":{}}`.
 
 **Status:** operational RMCP upstream-client server. Write-capable; destructive
 Docker and Arcane operations require explicit confirmation. HTTP MCP supports
@@ -54,7 +54,7 @@ multi-tenant isolation, or passing Arcane API keys through MCP tool arguments.
 | npm package | `@dinglebear/rarcane` |
 | npm binary alias | `rarcane` |
 | MCP server name | `rarcane` in bundled plugin/client config |
-| MCP tool | `arcane` |
+| MCP tools | `arcane_*` (144 operations) |
 | Config home | `~/.rarcane` on hosts, `/data` in containers |
 | Env prefixes | `RARCANE_*`, `RARCANE_MCP_*`, `RARCANE_RMCP_*` for npm launcher controls |
 
@@ -80,10 +80,12 @@ registered as `rarcane`, but the tool clients call is `arcane`.
 
 ## Install
 
+Native Apple Silicon releases use `rarcane-macos-arm64.tar.gz`; the npm launcher and shell installer select the matching checksummed asset.
+
 | Path | Command | Best for | Notes |
 |---|---|---|---|
 | npm / npx | `npx -y @dinglebear/rarcane --help` | Local MCP clients and quick trials. | Downloads the matching `rarcane` binary from GitHub Releases. |
-| Release installer | `curl -fsSL https://raw.githubusercontent.com/dinglebear-ai/rarcane/main/scripts/install.sh \| bash` | Host installs without Node. | Installs `rarcane` for the current Linux host. |
+| Release installer | `curl -fsSL https://raw.githubusercontent.com/dinglebear-ai/rarcane/main/scripts/install.sh \| bash` | Host installs without Node. | Installs `rarcane` for supported Linux x64 or Apple Silicon macOS hosts. |
 | Docker / Compose | `docker compose up -d` | Shared HTTP MCP deployments. | Reads `.env` and exposes container port `40110`. |
 | Build from source | `cargo build --release` | Development and audits. | Produces `target/release/rarcane`. |
 | Plugin | `claude plugin install plugins/rarcane` | Claude Code local plugin setup from this checkout. | Uses the packaged skill and monitor metadata. The plugin ships no lifecycle hooks — run `rarcane setup repair` once after install. |
@@ -157,7 +159,7 @@ curl -sf http://127.0.0.1:40110/health
 curl -s -X POST http://127.0.0.1:40110/mcp \
   -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"arcane","arguments":{"action":"status"}}}'
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"arcane_status","arguments":{}}}'
 ```
 
 ## Client Configuration
@@ -238,8 +240,7 @@ arguments.
 
 ## MCP Tool Reference
 
-One MCP tool is exposed: `arcane`. Pass the required `action` argument and, for
-most domains, a required `subaction`.
+Each supported action/subaction is advertised as its own tool, named `arcane_<domain>_<operation>` (hyphens become underscores). `arcane_status` and `arcane_help` are standalone operations. Existing callers may still invoke `arcane` with `action` and `subaction`; it is no longer advertised. The same required scopes and confirmation policy apply to both forms.
 
 | Action | Common subactions | Scope |
 |---|---|---|
@@ -247,37 +248,61 @@ most domains, a required `subaction`.
 | `status` | local bridge and Arcane config status | `rarcane:read` |
 | `elicit_name` | MCP elicitation demonstration | `rarcane:read` |
 | `scaffold_intent` | side-effect-free scaffold planning handoff | `rarcane:read` |
-| `environment` | `list`, `get`, `create`, `update`, `delete`, `test` | read/write |
-| `project` | `list`, `get`, `create`, `update`, `up`, `down`, `restart`, `pull`, `destroy`, `redeploy`, `build` | read/write |
-| `container` | `list`, `get`, `create`, `start`, `stop`, `restart`, `update`, `delete`, `stats` | read/write |
-| `image` | `list`, `get`, `pull`, `delete`, `prune`, `scan` | read/write |
-| `network` | `list`, `get`, `create`, `delete`, `prune` | read/write |
-| `volume` | `list`, `get`, `create`, `delete`, `prune`, `browse`, `list-backups`, `create-backup`, `delete-backup`, `restore`, `restore-files` | read/write |
-| `system` | `docker-info`, `prune`, `start-all`, `stop-all`, `convert` | read/write |
-| `image-update` | `check-all`, `check`, `check-batch`, `summary` | read |
-| `vulnerability` | `summary`, `list`, `scanner-status`, `ignore`, `unignore`, `list-ignored` | read/write |
-| `registry` | `list`, `get`, `create`, `update`, `delete`, `test` | read/write |
-| `gitops` | `list`, `get`, `create`, `update`, `delete`, `sync`, `status`, `browse` | read/write |
+| `environment` | `list`, `get`, `test`, `version`, `create`, `update`, `delete`, `sync` | read/write |
+| `project` | `list`, `get`, `counts`, `tags`, `references`, `revisions`, `runtime`, `updates`, `list-backups`, `backup-options`, `backup-policies`, `create`, `update`, `up`, `down`, `restart`, `pull`, `destroy`, `redeploy`, `build`, `archive`, `unarchive` | read/write |
+| `container` | `list`, `get`, `stats`, `processes`, `create`, `start`, `stop`, `restart`, `update`, `delete`, `pause`, `unpause` | read/write |
+| `image` | `list`, `get`, `counts`, `builds`, `build-status`, `history`, `pull`, `delete`, `prune`, `scan` | read/write |
+| `network` | `list`, `get`, `counts`, `topology`, `create`, `delete`, `prune` | read/write |
+| `volume` | `list`, `get`, `browse`, `list-backups`, `counts`, `sizes`, `usage`, `backup-policy`, `create`, `delete`, `prune`, `create-backup`, `delete-backup`, `restore`, `restore-files` | read/write |
+| `system` | `docker-info`, `convert`, `health`, `ready`, `disk-usage`, `temperatures`, `ports`, `upgrade-check`, `upgrade-job`, `prune`, `start-all`, `stop-all`, `start-stopped` | read/write |
+| `image-update` | `check-all`, `check`, `check-batch`, `summary`, `refs`, `release-notes` | read |
+| `vulnerability` | `summary`, `list`, `scanner-status`, `list-ignored`, `ignore`, `unignore` | read/write |
+| `registry` | `list`, `get`, `test`, `usage`, `repositories`, `tags-list`, `create`, `update`, `delete` | read/write |
+| `gitops` | `list`, `get`, `status`, `browse`, `backup-history`, `create`, `update`, `delete`, `sync` | read/write |
+| `job` | `list`, `schedules`, `runs` | read |
+| `activity` | `list`, `get` | read |
+| `event` | `list`, `stats` | read |
+| `backup` | `history`, `stats` | read |
+| `updater` | `status`, `overview`, `history` | read |
+| `swarm` | `status`, `nodes`, `node`, `node-tasks`, `services`, `service-tasks`, `stacks`, `stack`, `stack-tasks`, `stack-services`, `tasks` | read |
+
+### Arcane API versions
+
+Default routing targets [Arcane 3.6.0](https://github.com/getarcaneapp/arcane/tree/v3.6.0/backend/internal).
+Use an agent's ID for `envId`. For older installations set `RARCANE_LEGACY_API=true`
+or set `legacy_api = true` under `[rarcane]` in TOML. There is no automatic write retry.
+The help field `requiresV3` flags new actions unavailable in legacy mode.
+The bridge is an explicit operation list, not a general REST proxy.
+It does not expose every upstream endpoint (notably enrollment, credentials,
+interactive exec, binary downloads and multipart uploads).
+
+On v3, `offset`, `query` and `sort_order` map to `start`, `search` and `order`.
+For example:
+
+```sh
+rarcane call --action job --subaction list --env-id local
+rarcane call --action container --subaction list --env-id local --params-json '{"status":"running","limit":10}'
+```
+
+The [route fixture](tests/arcane-3.6-routes.txt) captures each action's method,
+path and fixed lifecycle command. Agent, resource and backup IDs are placeholders.
+Validate using `cargo test --lib v3_contract` without a live Docker host.
 
 Action specs in `src/actions.rs` and the generated schema notes in
 `docs/MCP_SCHEMA.md` are the source of truth for required parameters.
 
-Example read-only tool arguments:
+Example read-only `arcane_container_list` arguments:
 
 ```json
 {
-  "action": "container",
-  "subaction": "list",
   "envId": "default"
 }
 ```
 
-Example destructive operation:
+Example explicitly authorized `arcane_container_stop` arguments:
 
 ```json
 {
-  "action": "container",
-  "subaction": "stop",
   "envId": "default",
   "id": "my-container",
   "params": {
@@ -313,6 +338,7 @@ Containers read `/data/.env`, `/data/config.toml`, and process env.
 | Variable | Default | Purpose |
 |---|---|---|
 | `RARCANE_API_URL` | unset | Arcane API base URL. |
+| `RARCANE_LEGACY_API` | false | Use pre-v3 environment routes; v3-only operations are unavailable. |
 | `RARCANE_API_KEY` | unset | Arcane API key or bearer token. |
 | `RARCANE_MCP_HOST` | `127.0.0.1` | HTTP bind host. |
 | `RARCANE_MCP_PORT` | `40110` | HTTP bind port. |

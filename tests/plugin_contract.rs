@@ -37,6 +37,9 @@ fn plugin_manifests_share_identity_and_connection_settings() {
 
     assert_eq!(claude["name"], "rarcane");
     assert_eq!(codex["name"], "rarcane-mcp");
+    assert_eq!(codex["mcpServers"], "./.mcp.json");
+    assert_eq!(mcp["mcpServers"]["rarcane"]["type"], "stdio");
+    assert!(mcp["mcpServers"]["rarcane"].get("env").is_none());
     assert_eq!(gemini["name"], "rarcane-mcp");
 
     assert!(claude["repository"].as_str().unwrap().ends_with("/rarcane"));
@@ -74,10 +77,10 @@ fn plugin_manifests_share_identity_and_connection_settings() {
         );
     }
 
-    assert_eq!(mcp["mcpServers"]["rarcane"]["command"], "npx");
+    assert_eq!(mcp["mcpServers"]["rarcane"]["command"], "rarcane");
     assert_eq!(
         mcp["mcpServers"]["rarcane"]["args"],
-        serde_json::json!(["-y", "@dinglebear/rarcane", "mcp"])
+        serde_json::json!(["mcp"])
     );
     assert_eq!(
         gemini["mcpServers"]["rarcane"]["url"],

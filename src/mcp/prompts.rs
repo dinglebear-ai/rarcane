@@ -27,8 +27,8 @@ pub(super) fn get_prompt(request: GetPromptRequestParams) -> anyhow::Result<GetP
     match request.name.as_str() {
         "quick_start" => Ok(GetPromptResult::new(vec![PromptMessage::new_text(
             Role::User,
-            "Use the rarcane tool with action=status to check the server is running, \
-             then use action=help to retrieve the public action reference. \
+            "Use arcane_status to check the server is running, \
+             then use arcane_help to retrieve the public action reference. \
              Report back both results. Resource list operations require an envId.",
         )])
         .with_description("Verify the MCP server with status and public help")),

@@ -22,9 +22,9 @@ Multi-platform plugin package for the Arcane MCP server. Contains manifests for 
 
 ## Updating a manifest
 
-When changing connection config (URL, auth headers), update `.mcp.json` — do not duplicate the values into each manifest separately. All three platforms read `.mcp.json`.
+When changing connection config (URL, auth headers), update `.mcp.json` — do not duplicate the values into each manifest separately. Claude and Codex use the shared local stdio `.mcp.json`; Gemini declares its separate HTTP connection.
 
-When changing user-configurable settings, update all three manifests: `userConfig` in the Claude and Codex `plugin.json` files, and `settings` in `gemini-extension.json`. Keep field names and descriptions consistent across all three.
+When changing user-configurable settings, update all three manifests: `userConfig` in the Claude manifest and `settings` in `gemini-extension.json`. Codex uses installed local configuration. Keep field names and descriptions consistent across all three.
 
 ## Monitors (Claude Code v2.1.105+)
 

@@ -11,11 +11,11 @@ vulnerability scanning, and system operations.
 |---|---|
 | Repository | `git@github.com:dinglebear-ai/rarcane.git` (default branch `main`) |
 | Cargo workspace | 2 members: `.` (the `rarcane` crate) and `xtask` |
-| Edition / MSRV | 2024 / Rust 1.97.1 |
-| MCP runtime | `rmcp` 3.0.0-beta.2 |
+| Edition / MSRV | 2024 / Rust 1.99.1 |
+| MCP runtime | `rmcp` 3.17.1 |
 | Binary / CLI | `rarcane` |
 | npm package | `@dinglebear/rarcane` (`packages/arcane-rmcp/`) |
-| MCP tool name | `arcane` (one action-dispatched tool) |
+| MCP tool name | 144 `arcane_*` operation tools (legacy call accepted) |
 | Default HTTP port | `40110` |
 | Config home | `~/.rarcane` on hosts, `/data` in containers |
 
@@ -29,12 +29,12 @@ service rather than scaffold placeholders.
 |------|------|
 | `src/arcane.rs` | `ArcaneClient` — authenticated Arcane HTTP transport |
 | `src/app.rs` | `ArcaneService` — business layer; all logic lives here, never in shims |
-| `src/actions.rs` | `ACTION_SPECS` — the action/subaction table (81 specs), scopes, destructive flags, validation errors |
+| `src/actions.rs` | `ACTION_SPECS` — the action/subaction table (144 specs), scopes, destructive flags, validation errors |
 | `src/server.rs` | `AppState`, `AuthPolicy`, `build_auth_layer` — HTTP server state and auth policy |
 | `src/server/routes.rs` | Axum router: `/mcp`, `/health`, `/status`, OAuth discovery routes |
 | `src/mcp.rs` | MCP protocol layer — re-exports from `mcp/` submodules |
 | `src/mcp/tools.rs` | MCP shim: parse JSON args → call service → return `Value` |
-| `src/mcp/schemas.rs` | Tool JSON schema derived from `ACTION_SPECS` |
+| `src/mcp/schemas.rs` | Tool JSON schemas derived from `ACTION_SPECS` |
 | `src/mcp/rmcp_server.rs` | `ServerHandler` impl: tools, resources, prompts, scope checks |
 | `src/mcp/prompts.rs` | MCP prompts (`quick_start`) |
 | `src/mcp/transport.rs` | Streamable HTTP transport wiring and session lifecycle |

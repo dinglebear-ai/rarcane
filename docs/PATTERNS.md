@@ -480,8 +480,7 @@ service wraps an `Arc`-backed `reqwest::Client` internally.
 
 ## 8. MCP Tool — Action + Sub-action Pattern
 
-All servers expose a **single MCP tool** with an `action` parameter that dispatches to
-sub-functions. This is the canonical pattern across all servers:
+This section preserves the historical single-tool dispatcher example for legacy clients. Rarcane now advertises individually named operations derived from its registry, normalizing each name to the same canonical action before scope checking and dispatch. Existing explicit dispatcher calls remain compatible:
 
 ```rust
 // mcp/tools.rs

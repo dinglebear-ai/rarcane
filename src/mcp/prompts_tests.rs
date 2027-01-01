@@ -25,8 +25,8 @@ fn get_prompt_quick_start_returns_message() {
         .as_text()
         .expect("quick_start should be text")
         .text;
-    assert!(text.contains("action=status"));
-    assert!(text.contains("action=help"));
+    assert!(text.contains("arcane_status"));
+    assert!(text.contains("arcane_help"));
     assert!(!text.contains("action=greet"));
 }
 

@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Advertise 144 individual operation schemas, retaining explicit legacy MCP dispatch.
+- Refresh compatible dependencies including RMCP 3.17.1 and Rust 1.99.1.
+- Add native Apple Silicon releases and shared Claude/Codex plugin discovery.
 - 63 Arcane 3.6 actions, including jobs, activities, events, backups, updater, Swarm, resource counts and confirmed lifecycle controls.
 - Default to agent routes and fixed lifecycle commands. Older servers can use `RARCANE_LEGACY_API=true`.
 - Handle bounded JSON progress streams and report errors or missing completion markers. Accept image references as an alternative to resource IDs.

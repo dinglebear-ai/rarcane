@@ -6,30 +6,19 @@ updated: "2026-07-30"
 
 # rarcane API
 
-`rarcane` exposes one MCP tool named `arcane` and equivalent CLI commands.
+`rarcane` exposes 144 named MCP operations and equivalent CLI commands.
 
-## MCP Tool
+## MCP Tools
 
-Required field: `action`.
+Use `arcane_<domain>_<operation>` with hyphens replaced by underscores, or standalone `arcane_status`, `arcane_help`, `arcane_elicit_name`, and `arcane_scaffold_intent`. Operation schemas list required and optional fields. `arcane_help(family="container")` lists domain-specific help. The legacy `arcane` dispatcher still accepts `action` and `subaction` when called explicitly.
 
-Common fields:
+| Field | Type | Notes |
+|---|---|---|
+| `envId` | string | Required for environment-scoped operations |
+| `id` | string | Required for single-resource operations |
+| `params` | object | Operation-specific filters, options, required confirmation and approved body fields |
 
-| Field | Type | Required | Notes |
-|---|---|---:|---|
-| `action` | string | yes | Domain such as `container`, `project`, `image`, or `status` |
-| `subaction` | string | domain actions | Operation within the domain |
-| `envId` | string | environment-scoped actions | Arcane environment id |
-| `id` | string | item actions | Resource id |
-| `params` | object | action-dependent | Body/control parameters |
-
-Examples:
-
-```json
-{"action":"status"}
-{"action":"container","subaction":"list","envId":"default"}
-{"action":"container","subaction":"stop","envId":"default","id":"nginx","params":{"confirm":true}}
-{"action":"image","subaction":"pull","envId":"default","params":{"image":"alpine:latest"}}
-```
+For the full discovered schema, read `rarcane://schema/mcp-tool`. Scope and confirmation enforcement remain the same as CLI parity.
 
 ## Action Domains
 

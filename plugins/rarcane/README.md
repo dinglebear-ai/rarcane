@@ -24,33 +24,26 @@ plugins/rarcane/
 
 ## Platform manifests
 
-Claude Code and Codex read their MCP connection config from the shared `.mcp.json`. Gemini CLI embeds its `mcpServers` config inline in `gemini-extension.json` (its own format). All three share the same `skills/` directory.
+Claude Code discovers `.mcp.json`; Codex declares the same file through its
+`mcpServers` manifest field. Gemini maintains its separate HTTP configuration.
+Both Claude and Codex use the locally installed `rarcane` on PATH and share the
+same skill. Native Apple Silicon binaries are supported by the release installer.
 
-| File | Platform | MCP config | Variable syntax |
-|---|---|---|---|
-| `.claude-plugin/plugin.json` | Claude Code | `.mcp.json` | `${user_config.*}` |
-| `.codex-plugin/plugin.json` | Codex | `.mcp.json` | `${user_config.*}` |
-| `gemini-extension.json` | Gemini CLI | inline `mcpServers` | `${settings.*}` |
-
-**No `version` field in any manifest.** The marketplace assigns version from the git commit SHA. Adding an explicit version creates duplicate entries on every push.
+**No `version` field in plugin manifests.** Marketplace versioning follows git.
 
 ## MCP connection
 
-`.mcp.json` is shared across all platforms:
+The shared configuration runs the local stdio server:
 
 ```json
-{
-  "mcpServers": {
-    "rarcane": {
-      "type": "http",
-      "url": "${user_config.server_url}/mcp",
-      "headers": { "Authorization": "Bearer ${user_config.api_token}" }
-    }
-  }
-}
+{"mcpServers":{"rarcane":{"type":"stdio","command":"rarcane","args":["mcp"]}}}
 ```
 
-The `${user_config.*}` / `${settings.*}` variables are populated from each platform's user-configurable settings at runtime.
+Configure the installed binary with its existing environment or `~/.rarcane/.env`
+before enabling the plugin. The shared config deliberately contains no
+host-specific interpolation or credentials. Use your client’s explicit HTTP MCP
+configuration for an existing remote service. Credential settings are not a
+substitute for authenticating to the upstream API.
 
 ## Hooks
 
@@ -65,8 +58,7 @@ rarcane setup repair                    # apply fixes
 rarcane setup plugin-hook --no-repair   # contract audit, no mutation
 ```
 
-The binary maps `CLAUDE_PLUGIN_OPTION_*` settings to environment variables,
-prepares appdata, and returns a structured JSON report.
+The on-demand setup command can read Claude plugin options and returns a structured JSON report. The shared stdio transport uses existing local configuration.
 
 ## Monitors
 

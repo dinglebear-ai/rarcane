@@ -1,136 +1,179 @@
-//! Tool JSON schemas for the MCP rarcane tool.
-//!
-//! This file defines the action list and input schema for the `arcane` tool.
-//! MCP clients inspect this schema to know what arguments are valid.
-//!
-//! **Template**: rename `rarcane` to your tool name. Add/remove actions and
-//! parameters to match your service. Use `"required": [...]` for mandatory args.
+//! Operation-specific MCP schemas derived from the shared action registry.
 
 use std::sync::OnceLock;
 
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
-use crate::actions::{ACTION_SPECS, action_names};
+use crate::actions::{ACTION_SPECS, ActionSpec, BodyMode, ValidationError};
 
-/// Cached JSON schema definitions (static data, built once at first call).
 static TOOL_DEFINITIONS: OnceLock<Vec<Value>> = OnceLock::new();
 
-/// Return the JSON schema definitions for all tools (cached after first call).
-///
-/// Returns a `Vec<Value>` where each item is a tool definition object matching
-/// the MCP `Tool` schema: `{ name, description, inputSchema }`.
-///
-/// This is also used by the schema resource (`rarcane://schema/mcp-tool`).
+/// Return the published tool catalog, one tool for each action/subaction.
 pub(super) fn tool_definitions() -> &'static Vec<Value> {
-    TOOL_DEFINITIONS.get_or_init(build_tool_definitions)
+    TOOL_DEFINITIONS.get_or_init(|| ACTION_SPECS.iter().map(operation_schema).collect())
 }
 
-fn build_tool_definitions() -> Vec<Value> {
-    let schema = json!({
-        "name": "arcane",
-        "description": "Manage Arcane Docker resources. Use action=help for full documentation.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "action": {
-                    "type": "string",
-                    "description": "Resource family or help.",
-                    "enum": action_names()
-                },
-                "subaction": {
-                    "type": "string",
-                    "description": "Operation to perform within the resource family."
-                },
-                "envId": {
-                    "type": "string",
-                    "description": "Target Arcane environment ID. Required for environment-scoped domains."
-                },
-                "id": {
-                    "type": "string",
-                    "description": "Resource ID for single-resource operations."
-                },
-                "params": {
-                    "type": "object",
-                    "description": "Action-specific parameters. Include {\"confirm\": true} for destructive operations.",
-                    "additionalProperties": true
-                }
-            },
-            "required": ["action"],
-            "additionalProperties": false,
-            "allOf": action_rules()
+pub(super) fn operation_name(spec: &ActionSpec) -> String {
+    let name = match spec.subaction {
+        Some(subaction) => format!("arcane_{}_{subaction}", spec.action),
+        None => format!("arcane_{}", spec.action),
+    };
+    name.replace('-', "_")
+}
+
+/// Normalize a dedicated name to the same canonical inputs used by the legacy
+/// dispatcher. Callers cannot override its operation; the scope check and
+/// execution consume this one representation.
+pub(super) fn normalize_tool_args(name: &str, args: Value) -> anyhow::Result<Value> {
+    if name == "arcane" {
+        return Ok(args);
+    }
+    let spec = ACTION_SPECS
+        .iter()
+        .find(|spec| operation_name(spec) == name)
+        .ok_or_else(|| anyhow::anyhow!("unknown tool: {name}"))?;
+    let mut args = args
+        .as_object()
+        .cloned()
+        .ok_or_else(|| ValidationError::WrongType {
+            field: "arguments".into(),
+        })?;
+    let schema = operation_schema(spec);
+    let properties = schema["inputSchema"]["properties"]
+        .as_object()
+        .expect("schema properties");
+    if let Some(field) = args.keys().find(|field| !properties.contains_key(*field)) {
+        return Err(ValidationError::WrongType {
+            field: field.clone(),
         }
-    });
-    vec![schema]
+        .into());
+    }
+    if let Some(family) = args.remove("family") {
+        args.insert("subaction".into(), family);
+    }
+    args.insert("action".into(), json!(spec.action));
+    if let Some(subaction) = spec.subaction {
+        args.insert("subaction".into(), json!(subaction));
+    }
+    Ok(Value::Object(args))
 }
 
-fn action_rules() -> Vec<Value> {
-    let mut rules = action_names()
-        .into_iter()
-        .filter_map(|action| {
-            let specs = ACTION_SPECS
-                .iter()
-                .filter(|spec| spec.action == action)
-                .collect::<Vec<_>>();
-            let subactions = specs
-                .iter()
-                .filter_map(|spec| spec.subaction)
-                .collect::<Vec<_>>();
-            if subactions.is_empty() {
-                return None;
-            }
-            let required = vec![Value::from("subaction")];
-            let then = json!({
-                "properties": {
-                    "subaction": {"enum": subactions},
-                },
-                "required": required,
-            });
-            Some(json!({
-                "if": {"properties": {"action": {"const": action}}},
-                "then": then,
-            }))
-        })
-        .collect::<Vec<_>>();
-
-    rules.extend(ACTION_SPECS.iter().filter_map(|spec| {
-        let subaction = spec.subaction?;
-        let mut required = Vec::new();
+fn operation_schema(spec: &ActionSpec) -> Value {
+    let mut properties = Map::new();
+    let mut required = Vec::new();
+    let mut alternatives = Vec::new();
+    let string =
+        |description: &str| json!({"type":"string", "minLength":1, "description":description});
+    let env_fallback = spec.action == "environment" && spec.id_label.is_some();
+    let image_ref = spec.action == "image-update" && spec.subaction == Some("check");
+    if spec.requires_env || env_fallback {
+        properties.insert("envId".into(), string("Target Arcane environment ID."));
         if spec.requires_env {
-            required.push(Value::from("envId"));
+            required.push("envId");
         }
-        let environment_id_fallback = spec.action == "environment" && spec.id_label.is_some();
-        let accepts_ref=spec.action=="image-update" && subaction=="check";
-        if spec.id_label.is_some() && !environment_id_fallback && !accepts_ref {
-            required.push(Value::from("id"));
+    }
+    if let Some(label) = spec.id_label {
+        properties.insert("id".into(), string(&format!("Target {label} identifier.")));
+        if !env_fallback && !image_ref {
+            required.push("id");
         }
-        if !spec.required_params.is_empty() {
-            required.push(Value::from("params"));
+    }
+    if env_fallback {
+        alternatives.extend([json!({"required":["id"]}), json!({"required":["envId"]})]);
+    }
+    if image_ref {
+        alternatives.extend([
+            json!({"required":["id"]}),
+            json!({"required":["params"],"properties":{"params":{"required":["imageRef"]}}}),
+        ]);
+    }
+    if spec.action == "help" {
+        properties.insert("family".into(), json!({"type":"string","enum":crate::actions::action_names(),"description":"Optional resource family whose operations should be listed."}));
+    }
+    let mut param_props = Map::new();
+    let mut param_required = spec.required_params.to_vec();
+    if image_ref {
+        param_props.insert("imageRef".into(), string("Image reference instead of id."));
+    }
+    for field in spec.required_params {
+        param_props.insert(
+            (*field).into(),
+            string("Required operation-specific parameter."),
+        );
+    }
+    if spec.destructive {
+        param_props.insert("confirm".into(), json!({"type":"boolean","const":true,"description":"Explicitly confirm this operation only after the user authorizes it."}));
+        param_required.push("confirm");
+    }
+    if spec.method == "GET" && !spec.path.is_empty() {
+        let max_limit = if spec.action == "registry" && spec.subaction == Some("tags-list") {
+            100
+        } else {
+            200
+        };
+        for key in ["start", "offset"] {
+            param_props.insert(key.into(), json!({"type":"integer","minimum":0,"description":"Pagination offset (where supported)."}));
         }
-        let mut then = json!({"required": required});
-        if accepts_ref { then["anyOf"]=json!([{"required":["id"]},{"required":["params"],"properties":{"params":{"required":["imageRef"]}}}]); }
-        if environment_id_fallback {
-            then["anyOf"] = json!([
-                {"required": ["id"]},
-                {"required": ["envId"]}
-            ]);
+        param_props.insert("limit".into(), json!({"type":"integer","minimum":1,"maximum":max_limit,"description":"Maximum number of items requested."}));
+        for key in [
+            "query",
+            "sort_order",
+            "search",
+            "sort",
+            "order",
+            "path",
+            "imageRef",
+            "imageRefs",
+            "repository",
+            "label",
+            "status",
+            "inUse",
+            "name",
+            "updates",
+            "archived",
+            "tags",
+            "type",
+            "severity",
+            "includeTotal",
+            "groupBy",
+            "mode",
+            "projectId",
+            "repositoryId",
+            "autoSync",
+        ] {
+            param_props.entry(key.to_owned()).or_insert_with(|| json!({"type":["string","boolean","number"],"description":"API query/filter parameter (where supported)."}));
         }
-        if !spec.required_params.is_empty() {
-            then["properties"] = json!({
-                "params": {"required": spec.required_params}
-            });
+    }
+    let accepts_body = spec.body != BodyMode::None;
+    if accepts_body || !param_props.is_empty() {
+        properties.insert("params".into(), json!({"type":"object","properties":param_props,"required":param_required,"additionalProperties":accepts_body,"description":"Operation-specific options and documented request body fields."}));
+        if !param_required.is_empty() {
+            required.push("params");
         }
-        Some(json!({
-            "if": {
-                "properties": {
-                    "action": {"const": spec.action},
-                    "subaction": {"const": subaction}
-                },
-                "required": ["action", "subaction"]
-            },
-            "then": then
-        }))
-    }));
-    rules
+    }
+    let mut input = json!({"type":"object","properties":properties,"required":required,"additionalProperties":false});
+    if !alternatives.is_empty() {
+        input["anyOf"] = Value::Array(alternatives);
+    }
+    let description = if spec.path.is_empty() {
+        format!(
+            "Arcane {}. Uses the existing local service and authorization policy.",
+            spec.key()
+        )
+    } else {
+        format!(
+            "Arcane {} — {} {}. {}",
+            spec.key(),
+            spec.method,
+            spec.path,
+            if spec.destructive {
+                "Requires explicit user confirmation."
+            } else {
+                "Uses the configured environment and authorization policy."
+            }
+        )
+    };
+    json!({"name":operation_name(spec),"description":description,"inputSchema":input})
 }
 
 #[cfg(test)]
