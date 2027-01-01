@@ -127,15 +127,20 @@ test("draft preflight accepts exact original source and refuses wrong source or 
       sha="$SOURCE_REF"; draft=true; tag="$TAG_NAME"
       [[ "$MODE" != "wrong-source" ]] || sha=wrong
       [[ "$MODE" != "published" ]] || draft=false
-      [[ "$MODE" != "other-tag" ]] || tag=untagged-fixture
+      [[ "$MODE" != "untagged" ]] || tag=untagged-fixture
+      [[ "$MODE" != "other-tag" ]] || tag=v0.4.9
       jq -n --arg sha "$sha" --arg tag "$tag" --argjson draft "$draft" '{draft:$draft,target_commitish:$sha,tag_name:$tag}'`);
     const step = stepCode("Verify exact draft and source");
     for (const mode of ["wrong-source", "published", "other-tag"]) {
       assert.notEqual(run(step, { MODE: mode, RECOVER_DRAFT: "true" }).status, 0);
     }
     assert.equal(run(step, { RECOVER_DRAFT: "true" }).status, 0);
-    assert.equal(run(step, { MODE: "other-tag", RECOVER_DRAFT: "false" }).status, 0,
-      "release-please may create a temporary untagged draft identified by exact ID");
+    for (const recover of ["true", "false"]) {
+      assert.equal(run(step, { MODE: "untagged", RECOVER_DRAFT: recover }).status, 0,
+        "release-please may leave an untagged draft identified by exact ID and source");
+      assert.notEqual(run(step, { MODE: "other-tag", RECOVER_DRAFT: recover }).status, 0,
+        "a different explicit version must not be accepted");
+    }
   });
 });
 

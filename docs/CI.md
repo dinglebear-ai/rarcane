@@ -96,7 +96,8 @@ gh workflow run release-please.yml --repo dinglebear-ai/rarcane --ref main \
 
 This skips release-please and compilation, downloads only the existing draft
 assets by ID, verifies their checksums and attestations against the original
-source, and publishes the package only if that exact registry version is not
+source (including a draft still named `untagged-*` by GitHub), and publishes
+the package only if that exact registry version is not
 yet present. If it is present, the integrity must match the verified package.
 It refuses moved tags, changed assets and source/version mismatches. Do not
 create another draft or repoint an existing tag to a later workflow-fix commit.

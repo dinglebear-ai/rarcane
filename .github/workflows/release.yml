@@ -103,14 +103,16 @@ jobs:
           TAG_NAME: ${{ steps.meta.outputs.tag_name }}
           SOURCE_REF: ${{ steps.meta.outputs.source_ref }}
           RELEASE_ID: ${{ steps.meta.outputs.release_id }}
-          RECOVER_DRAFT: ${{ inputs.recover_draft }}
         shell: bash
         run: |
           set -euo pipefail
           draft=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")
-          jq -e --arg sha "$SOURCE_REF" --arg tag "$TAG_NAME" --arg recover "$RECOVER_DRAFT" '
+          # Both paths identify a draft by its exact numeric ID and immutable
+          # source. GitHub may leave its intended tag unset until publication.
+          # Recovery still requires all assets and original-source attestations.
+          jq -e --arg sha "$SOURCE_REF" --arg tag "$TAG_NAME" '
             .draft == true and .target_commitish == $sha and
-            (.tag_name == $tag or ($recover == "false" and (.tag_name | startswith("untagged-"))))
+            (.tag_name == $tag or (.tag_name | startswith("untagged-")))
           ' <<<"$draft" >/dev/null
           # A preexisting tag must already resolve to exactly this commit; never retag.
           refs=$(git ls-remote origin "refs/tags/$TAG_NAME" "refs/tags/$TAG_NAME^{}")
