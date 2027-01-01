@@ -11,20 +11,18 @@ on:
         description: "Immutable commit to build and publish"
         required: true
         type: string
+      release_id:
+        description: "Exact GitHub draft release ID (prevents creating or targeting a second draft)"
+        required: true
+        type: string
+      recover_draft:
+        description: "Reuse already staged and attested artifacts rather than rebuilding"
+        required: false
+        type: boolean
+        default: false
     secrets:
       RELEASE_PLEASE_TOKEN:
         description: "Token that owns and publishes draft releases"
-        required: true
-      NPM_TOKEN:
-        description: "npm publication token"
-        required: true
-  workflow_dispatch:
-    inputs:
-      tag_name:
-        description: "Draft release tag to build and publish, e.g. v0.4.0"
-        required: true
-      source_ref:
-        description: "Immutable commit to build and publish"
         required: true
 
 concurrency:
@@ -47,6 +45,7 @@ jobs:
       tag_name: ${{ steps.meta.outputs.tag_name }}
       release_name: ${{ steps.meta.outputs.release_name }}
       source_ref: ${{ steps.meta.outputs.source_ref }}
+      release_id: ${{ steps.meta.outputs.release_id }}
     steps:
       - id: meta
         name: Resolve draft release
@@ -54,10 +53,13 @@ jobs:
         env:
           TAG_NAME: ${{ inputs.tag_name }}
           SOURCE_REF: ${{ inputs.source_ref }}
+          RELEASE_ID: ${{ inputs.release_id }}
         run: |
           set -euo pipefail
           tag="$TAG_NAME"
           source_ref="$SOURCE_REF"
+          test "$GITHUB_REF" = refs/heads/main
+          [[ "$RELEASE_ID" =~ ^[0-9]+$ ]] || { echo "::error::release_id must be a numeric draft ID"; exit 1; }
           test -n "$tag" || { echo "::error::tag_name is required"; exit 1; }
           test -n "$source_ref" || { echo "::error::source_ref is required"; exit 1; }
           [[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo "::error::tag_name must be a stable vMAJOR.MINOR.PATCH tag"; exit 1; }
@@ -66,6 +68,7 @@ jobs:
             echo "tag_name=${tag}"
             echo "release_name=rarcane ${tag}"
             echo "source_ref=${source_ref}"
+            echo "release_id=${RELEASE_ID}"
           } >> "$GITHUB_OUTPUT"
 
       - name: Check out proposed immutable source
@@ -87,8 +90,32 @@ jobs:
           bash scripts/check-version-sync.sh
           version="$(python3 scripts/cargo-version.py Cargo.toml)"
           test "$TAG_NAME" = "v${version}"
+      - name: Verify exact draft and source
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          TAG_NAME: ${{ steps.meta.outputs.tag_name }}
+          SOURCE_REF: ${{ steps.meta.outputs.source_ref }}
+          RELEASE_ID: ${{ steps.meta.outputs.release_id }}
+          RECOVER_DRAFT: ${{ inputs.recover_draft }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          draft=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")
+          jq -e --arg sha "$SOURCE_REF" --arg tag "$TAG_NAME" --arg recover "$RECOVER_DRAFT" '
+            .draft == true and .target_commitish == $sha and
+            (.tag_name == $tag or ($recover == "false" and (.tag_name | startswith("untagged-"))))
+          ' <<<"$draft" >/dev/null
+          # A preexisting tag must already resolve to exactly this commit; never retag.
+          refs=$(git ls-remote origin "refs/tags/$TAG_NAME" "refs/tags/$TAG_NAME^{}")
+          if [[ -n "$refs" ]]; then
+            resolved=$(awk -v ref="refs/tags/$TAG_NAME^{}" '$2 == ref {print $1}' <<<"$refs")
+            resolved=${resolved:-$(awk -v ref="refs/tags/$TAG_NAME" '$2 == ref {print $1}' <<<"$refs")}
+            test "$resolved" = "$SOURCE_REF"
+          fi
+
 
   build:
+    if: ${{ !inputs.recover_draft }}
     needs: release-meta
     runs-on: ${{ matrix.runner || 'ubuntu-24.04' }}
     timeout-minutes: 60
@@ -178,6 +205,7 @@ jobs:
             ${{ matrix.archive }}.sha256
 
   stage-release-assets:
+    if: ${{ !inputs.recover_draft }}
     needs: [release-meta, build]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -188,22 +216,44 @@ jobs:
         with:
           path: dist/release-assets
           merge-multiple: true
-      - name: Attach assets while release remains draft
-        uses: softprops/action-gh-release@3d0d9888cb7fd7b750713d6e236d1fcb99157228 # v2.5.0
-        with:
-          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
-          tag_name: ${{ needs.release-meta.outputs.tag_name }}
-          name: ${{ needs.release-meta.outputs.release_name }}
-          draft: true
-          files: dist/release-assets/*
+      - name: Attach assets to the exact draft ID (never create a release)
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          RELEASE_ID: ${{ needs.release-meta.outputs.release_id }}
+          SOURCE_REF: ${{ needs.release-meta.outputs.source_ref }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist/release-assets
+          draft=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")
+          jq -e --arg sha "$SOURCE_REF" '.draft == true and .target_commitish == $sha' <<<"$draft" >/dev/null
+          for base in rarcane-linux-x86_64 rarcane-macos-arm64 rarcane-windows-x86_64.exe rarcane-x86_64.tar.gz rarcane-macos-arm64.tar.gz rarcane-windows-x86_64.tar.gz; do
+            for asset in "$base" "$base.sha256"; do
+              test -f "$asset"
+              digest=$(sha256sum "$asset" | cut -d' ' -f1)
+              existing=$(jq -r --arg name "$asset" '.assets[] | select(.name == $name) | .digest' <<<"$draft")
+              if [[ -n "$existing" ]]; then
+                test "$existing" = "sha256:$digest" || { echo "::error::Draft contains a different $asset"; exit 1; }
+              else
+                curl --fail-with-body --silent --show-error --request POST \
+                  -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+                  -H 'Content-Type: application/octet-stream' --data-binary "@$asset" \
+                  "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=$asset" >/dev/null
+              fi
+            done
+          done
 
   npm:
     needs: [release-meta, stage-release-assets]
+    if: ${{ !cancelled() && needs.release-meta.result == 'success' && ((inputs.recover_draft && needs.stage-release-assets.result == 'skipped') || (!inputs.recover_draft && needs.stage-release-assets.result == 'success')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    outputs:
+      asset_manifest: ${{ steps.assets.outputs.manifest }}
     permissions:
       contents: read
       id-token: write
+      attestations: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -211,20 +261,51 @@ jobs:
           ref: ${{ needs.release-meta.outputs.source_ref }}
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 22
-          registry-url: https://registry.npmjs.org
+          node-version: 24
           package-manager-cache: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          path: dist/release-assets
-          merge-multiple: true
+      - name: Install OIDC-capable npm CLI
+        run: npm install --global --ignore-scripts npm@11.21.3
+      - name: Download existing draft assets by release ID
+        id: assets
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          RELEASE_ID: ${{ needs.release-meta.outputs.release_id }}
+          SOURCE_REF: ${{ needs.release-meta.outputs.source_ref }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist/release-assets
+          draft=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")
+          jq -e --arg sha "$SOURCE_REF" '.draft == true and .target_commitish == $sha and (.assets | length == 12)' <<<"$draft" >/dev/null
+          for base in rarcane-linux-x86_64 rarcane-macos-arm64 rarcane-windows-x86_64.exe rarcane-x86_64.tar.gz rarcane-macos-arm64.tar.gz rarcane-windows-x86_64.tar.gz; do
+            for asset in "$base" "$base.sha256"; do
+              asset_id=$(jq -er --arg name "$asset" '[.assets[] | select(.name == $name)] | if length == 1 then .[0].id else error("missing or duplicate asset") end' <<<"$draft")
+              gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id" > "dist/release-assets/$asset"
+              digest=$(jq -er --arg name "$asset" '.assets[] | select(.name == $name) | .digest' <<<"$draft")
+              test "$digest" = "sha256:$(sha256sum "dist/release-assets/$asset" | cut -d' ' -f1)"
+            done
+          done
+          manifest=$(jq -cS '[.assets[] | {id,name,digest}] | sort_by(.name)' <<<"$draft" | sha256sum | cut -d' ' -f1)
+          echo "manifest=$manifest" >> "$GITHUB_OUTPUT"
+      - name: Require checksums and hosted build provenance for the immutable source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_REF: ${{ needs.release-meta.outputs.source_ref }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist/release-assets
+          for asset in rarcane-linux-x86_64 rarcane-macos-arm64 rarcane-windows-x86_64.exe rarcane-x86_64.tar.gz rarcane-macos-arm64.tar.gz rarcane-windows-x86_64.tar.gz; do
+            read -r digest listed extra < "$asset.sha256"
+            [[ "$digest" =~ ^[a-f0-9]{64}$ && "$listed" == "$asset" && -z "${extra:-}" ]]
+            test "$(sha256sum "$asset" | cut -d' ' -f1)" = "$digest"
+            gh attestation verify "$asset" --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
+              --source-digest "$SOURCE_REF" --deny-self-hosted-runners
+          done
       - name: Install npm test dependencies
         if: ${{ hashFiles('packages/arcane-rmcp/package-lock.json') != '' }}
         run: npm ci --ignore-scripts --prefix packages/arcane-rmcp
-      - name: Validate npm publication identity
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: npm whoami >/dev/null
 
       - name: Verify npm package version matches release tag
         id: npm-version
@@ -238,22 +319,49 @@ jobs:
       - run: npm test --prefix packages/arcane-rmcp
       - run: npm run check --prefix packages/arcane-rmcp
       - run: node packages/arcane-rmcp/scripts/check-package.js --release --release-assets-dir dist/release-assets
-      - run: npm pack --dry-run --json ./packages/arcane-rmcp
-      - name: Check whether npm version is already published
-        id: published
+      - name: Verify and pack the exact npm payload
+        id: packed
+        env:
+          ARCANE_RMCP_RELEASE_ASSETS_DIR: ${{ github.workspace }}/dist/release-assets
         shell: bash
         run: |
-          if npm view "@dinglebear/rarcane@${{ steps.npm-version.outputs.version }}" version >/dev/null 2>&1; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Publish npm package
-        if: steps.published.outputs.exists == 'false'
+          set -euo pipefail
+          npm run prepublishOnly --prefix packages/arcane-rmcp
+          dir="$RUNNER_TEMP/rarcane-npm"
+          mkdir -p "$dir"
+          manifest=$(npm pack --json --pack-destination "$dir" ./packages/arcane-rmcp)
+          filename=$(jq -er '.[0].filename' <<<"$manifest")
+          integrity=$(jq -er '.[0].integrity' <<<"$manifest")
+          test -f "$dir/$filename"
+          echo "tarball=$dir/$filename" >> "$GITHUB_OUTPUT"
+          echo "integrity=$integrity" >> "$GITHUB_OUTPUT"
+      - name: Publish immutable npm tarball via trusted OIDC or verify identical existing version
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          ARCANE_RMCP_RELEASE_ASSETS_DIR: ${{ github.workspace }}/dist/release-assets
-        run: npm publish --provenance --access public ./packages/arcane-rmcp
+          VERSION: ${{ steps.npm-version.outputs.version }}
+          TARBALL: ${{ steps.packed.outputs.tarball }}
+          INTEGRITY: ${{ steps.packed.outputs.integrity }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          package="@dinglebear/rarcane@$VERSION"
+          registry=https://registry.npmjs.org/
+          # Unauthenticated public registry read; no whoami/token gate. Refuse
+          # to treat arbitrary registry/network errors as an unpublished version.
+          if existing=$(npm view "$package" dist.integrity --json --registry "$registry" 2> "$RUNNER_TEMP/npm-view.err"); then
+            test "$(jq -er '.' <<<"$existing")" = "$INTEGRITY"
+          else
+            grep -q 'E404' "$RUNNER_TEMP/npm-view.err" || { cat "$RUNNER_TEMP/npm-view.err" >&2; exit 1; }
+            npm publish --provenance --access public --registry "$registry" "$TARBALL"
+          fi
+          for _ in {1..20}; do
+            if actual=$(npm view "$package" dist.integrity --json --registry "$registry" 2>/dev/null); then
+              test "$(jq -er '.' <<<"$actual")" = "$INTEGRITY"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "::error::Published npm version could not be verified"
+          exit 1
 
   finalize-release:
     needs: [release-meta, npm]
@@ -262,8 +370,34 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Publish fully assembled release
+      - name: Publish fully assembled draft by ID without retagging
         env:
           GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
           TAG_NAME: ${{ needs.release-meta.outputs.tag_name }}
-        run: gh release edit "$TAG_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          SOURCE_REF: ${{ needs.release-meta.outputs.source_ref }}
+          RELEASE_ID: ${{ needs.release-meta.outputs.release_id }}
+          ASSET_MANIFEST: ${{ needs.npm.outputs.asset_manifest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          draft=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")
+          jq -e --arg sha "$SOURCE_REF" --arg tag "$TAG_NAME" '
+            .draft == true and .target_commitish == $sha and (.assets | length == 12) and
+            (.tag_name == $tag or (.tag_name | startswith("untagged-")))
+          ' <<<"$draft" >/dev/null
+          current_manifest=$(jq -cS '[.assets[] | {id,name,digest}] | sort_by(.name)' <<<"$draft" | sha256sum | cut -d' ' -f1)
+          test "$current_manifest" = "$ASSET_MANIFEST" || { echo "::error::Draft assets changed after verification"; exit 1; }
+          verify_tag() {
+            refs=$(git ls-remote "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/$TAG_NAME" "refs/tags/$TAG_NAME^{}") || return 3
+            if [[ -z "$refs" ]]; then return 1; fi
+            resolved=$(awk -v ref="refs/tags/$TAG_NAME^{}" '$2 == ref {print $1}' <<<"$refs")
+            resolved=${resolved:-$(awk -v ref="refs/tags/$TAG_NAME" '$2 == ref {print $1}' <<<"$refs")}
+            test "$resolved" = "$SOURCE_REF" || { echo "::error::Existing tag points elsewhere" >&2; return 2; }
+          }
+          verify_tag || { status=$?; test "$status" -eq 1; }
+          # Always set both tag and target explicitly; GitHub draft updates can
+          # otherwise change the tag to an untagged placeholder. Do not alter body.
+          published=$(gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
+            -f tag_name="$TAG_NAME" -f target_commitish="$SOURCE_REF" -F draft=false -f make_latest=true)
+          jq -e --arg sha "$SOURCE_REF" --arg tag "$TAG_NAME" '.draft == false and .tag_name == $tag and .target_commitish == $sha' <<<"$published" >/dev/null
+          verify_tag
