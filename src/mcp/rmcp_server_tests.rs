@@ -103,3 +103,23 @@ fn tool_result_from_json_applies_response_cap() {
         .as_str();
     assert!(text.contains("[TRUNCATED"));
 }
+
+#[test]
+fn all_named_tools_have_scope_appropriate_annotations() {
+    use super::rmcp_tool_definitions;
+    use crate::actions::{ACTION_SPECS, WRITE_SCOPE};
+
+    let tools = rmcp_tool_definitions().unwrap();
+    assert_eq!(tools.len(), ACTION_SPECS.len());
+    for (tool, spec) in tools.iter().zip(ACTION_SPECS) {
+        let read_only = spec.required_scope != Some(WRITE_SCOPE) && spec.method == "GET";
+        let annotations = tool.annotations.as_ref().expect("named tool annotations");
+        assert_eq!(annotations.read_only_hint, Some(read_only));
+        assert_eq!(annotations.destructive_hint, Some(!read_only));
+        assert!(
+            tool.description
+                .as_ref()
+                .is_some_and(|d| !d.trim().is_empty())
+        );
+    }
+}

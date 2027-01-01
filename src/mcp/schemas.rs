@@ -4,7 +4,7 @@ use std::sync::OnceLock;
 
 use serde_json::{Map, Value, json};
 
-use crate::actions::{ACTION_SPECS, ActionSpec, BodyMode, ValidationError};
+use crate::actions::{ACTION_SPECS, ActionSpec, BodyMode, ValidationError, WRITE_SCOPE};
 
 static TOOL_DEFINITIONS: OnceLock<Vec<Value>> = OnceLock::new();
 
@@ -96,10 +96,7 @@ fn operation_schema(spec: &ActionSpec) -> Value {
         param_props.insert("imageRef".into(), string("Image reference instead of id."));
     }
     for field in spec.required_params {
-        param_props.insert(
-            (*field).into(),
-            string("Required operation-specific parameter."),
-        );
+        param_props.insert((*field).into(), string(parameter_description(field)));
     }
     if spec.destructive {
         param_props.insert("confirm".into(), json!({"type":"boolean","const":true,"description":"Explicitly confirm this operation only after the user authorizes it."}));
@@ -141,7 +138,7 @@ fn operation_schema(spec: &ActionSpec) -> Value {
             "repositoryId",
             "autoSync",
         ] {
-            param_props.entry(key.to_owned()).or_insert_with(|| json!({"type":["string","boolean","number"],"description":"API query/filter parameter (where supported)."}));
+            param_props.entry(key.to_owned()).or_insert_with(|| json!({"type":["string","boolean","number"],"description":parameter_description(key)}));
         }
     }
     let accepts_body = spec.body != BodyMode::None;
@@ -155,11 +152,21 @@ fn operation_schema(spec: &ActionSpec) -> Value {
     if !alternatives.is_empty() {
         input["anyOf"] = Value::Array(alternatives);
     }
+    let write = spec.required_scope == Some(WRITE_SCOPE);
+    // Scope is authorization metadata, not a guarantee about side effects.
+    // Treat non-GET upstream operations conservatively even with a read scope.
+    let read_only = !write && spec.method == "GET";
     let description = if spec.path.is_empty() {
-        format!(
-            "Arcane {}. Uses the existing local service and authorization policy.",
-            spec.key()
-        )
+        match spec.action {
+            "help" => "List supported Arcane operations and their parameters.".to_owned(),
+            "status" => "Inspect local bridge configuration and status.".to_owned(),
+            "elicit_name" => "Demonstrate the MCP client elicitation flow.".to_owned(),
+            "scaffold_intent" => "Prepare a side-effect-free scaffold planning handoff.".to_owned(),
+            _ => format!(
+                "Arcane {}. Uses the local service and authorization policy.",
+                spec.key()
+            ),
+        }
     } else {
         format!(
             "Arcane {} — {} {}. {}",
@@ -168,12 +175,53 @@ fn operation_schema(spec: &ActionSpec) -> Value {
             spec.path,
             if spec.destructive {
                 "Requires explicit user confirmation."
+            } else if write {
+                "Changes Arcane state; requires write permissions."
             } else {
-                "Uses the configured environment and authorization policy."
+                "Read-capable operation; uses the configured authorization policy."
             }
         )
     };
-    json!({"name":operation_name(spec),"description":description,"inputSchema":input})
+    json!({
+        "name": operation_name(spec),
+        "description": description,
+        "inputSchema": input,
+        "annotations": {
+            "readOnlyHint": read_only,
+            "destructiveHint": !read_only,
+            "idempotentHint": read_only,
+            "openWorldHint": !spec.path.is_empty()
+        }
+    })
+}
+
+fn parameter_description(field: &str) -> &'static str {
+    match field {
+        "backupId" => "Identifier of the selected backup.",
+        "imageRef" => "Container image reference.",
+        "imageRefs" => "Image references accepted by this operation.",
+        "repository" => "Registry repository name.",
+        "query" | "search" => "Search text for supported list operations.",
+        "sort" => "Field to sort results by, where supported.",
+        "sort_order" | "order" => "Sort direction, where supported.",
+        "path" => "Resource-relative path accepted by this operation.",
+        "label" => "Filter by resource label, where supported.",
+        "status" => "Filter by resource state, where supported.",
+        "inUse" => "Filter by whether the resource is in use, where supported.",
+        "name" => "Resource name filter, where supported.",
+        "updates" => "Filter by update availability, where supported.",
+        "archived" => "Filter archived resources, where supported.",
+        "tags" => "Resource tags filter, where supported.",
+        "type" => "Resource type filter, where supported.",
+        "severity" => "Finding severity filter, where supported.",
+        "includeTotal" => "Request an aggregate result count, where supported.",
+        "groupBy" => "Result grouping field, where supported.",
+        "mode" => "Operation mode, where supported.",
+        "projectId" => "Identifier of the selected Compose project.",
+        "repositoryId" => "Identifier of the selected repository.",
+        "autoSync" => "Filter by automatic synchronization setting, where supported.",
+        _ => "Operation-specific parameter.",
+    }
 }
 
 #[cfg(test)]

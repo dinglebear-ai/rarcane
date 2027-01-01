@@ -1,6 +1,6 @@
 # arcane-rmcp
 
-Arcane Docker and Compose management over MCP and CLI with authenticated stdio and HTTP.
+Manage Arcane Docker environments, Compose projects, containers, images and volumes via MCP and CLI.
 
 It exposes 144 individually named MCP operations plus the `rarcane` CLI. Agents can inspect
 Arcane environments, manage compose projects, containers, images, networks,

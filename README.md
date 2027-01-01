@@ -1,6 +1,6 @@
 # arcane-rmcp
 
-Arcane Docker and Compose management over MCP and CLI with authenticated stdio and HTTP.
+Manage Arcane Docker environments, Compose projects, containers, images and volumes via MCP and CLI.
 
 It exposes 144 individually named MCP operations plus the `rarcane` CLI. Agents can inspect
 Arcane environments, manage compose projects, containers, images, networks,
@@ -20,6 +20,13 @@ loopback dev mode, static bearer tokens, and Google OAuth through `lab-auth`.
 **Not for:** replacing Arcane, bypassing Docker or Arcane authorization,
 running arbitrary shell commands, storing registry or Git credentials,
 multi-tenant isolation, or passing Arcane API keys through MCP tool arguments.
+
+MCP initialization advertises the server title, description and operating instructions.
+Use the named operations and inspect their schemas; scoped HTTP permissions and
+confirmation requirements are unchanged. The initialize response does not confer
+additional permissions. Tool annotations mark GET operations without a write
+scope as read-only; non-GET operations are conservatively marked as potentially
+state-changing even when a read scope suffices.
 
 ## Contents
 

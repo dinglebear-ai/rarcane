@@ -216,10 +216,26 @@ impl ServerHandler for ArcaneRmcpServer {
                 .enable_prompts()
                 .build(),
         )
-        .with_server_info(Implementation::new(
-            self.state.config.server_name.clone(),
-            env!("CARGO_PKG_VERSION"),
-        ))
+        .with_server_info(
+            Implementation::new(
+                self.state.config.server_name.clone(),
+                env!("CARGO_PKG_VERSION"),
+            )
+            .with_title("Arcane RMCP")
+            .with_description(env!("CARGO_PKG_DESCRIPTION"))
+            .with_website_url(env!("CARGO_PKG_HOMEPAGE")),
+        )
+        .with_instructions(
+            concat!(
+                "Use named arcane_* tools; start with arcane_status, arcane_environment_list, or arcane_help. ",
+                "Read tools/list or rarcane://schema/mcp-tool for each operation's inputs. ",
+                "Use the configured Arcane environment and exact resource IDs; check the target before requesting writes. ",
+                "Scoped HTTP grants rarcane:read for reads and rarcane:write for mutations; upstream Arcane permissions also apply. ",
+                "Destructive actions require params.confirm=true after explicit user authorization by default. ",
+                "Supports stdio and Streamable HTTP, with Arcane 3.6 routing by default and explicit legacy API mode. ",
+                "The tool catalog is finite: use only supported operations; do not put API credentials in tool arguments.",
+            ),
+        )
     }
 }
 
@@ -258,11 +274,18 @@ fn rmcp_tool_from_json(value: Value) -> Result<Tool, ErrorData> {
         .and_then(Value::as_object)
         .cloned()
         .ok_or_else(|| ErrorData::internal_error("tool definition missing inputSchema", None))?;
-    Ok(Tool::new_with_raw(
+    let mut tool = Tool::new_with_raw(
         Cow::Owned(name.to_string()),
         description,
         Arc::new(input_schema),
-    ))
+    );
+    tool.annotations = value
+        .get("annotations")
+        .cloned()
+        .map(serde_json::from_value)
+        .transpose()
+        .map_err(|e| ErrorData::internal_error(format!("invalid tool annotations: {e}"), None))?;
+    Ok(tool)
 }
 
 fn tool_result_from_json(value: Value) -> Result<CallToolResult, ErrorData> {
