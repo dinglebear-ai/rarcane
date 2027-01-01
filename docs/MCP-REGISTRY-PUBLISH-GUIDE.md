@@ -122,20 +122,15 @@ Add `MCP_PRIVATE_KEY` as a GitHub repository secret.
 
 ## Version management
 
-`server.json` always reflects the **currently released version**. Do not manually
-edit the `version` or `packages[0].identifier` fields — the `release.yml` workflow
-updates them automatically when you push a version tag.
+`server.json` is synchronized with the intended release version in the
+release-please PR. Do not manually edit the package identifier or create a
+version tag to bypass the release gate.
 
-To release a new version:
-
-```bash
-git tag v1.2.3
-git push origin v1.2.3
-```
-
-The `release.yml` workflow builds binaries, updates `server.json`, and triggers
-`docker-publish.yml` which publishes the new Docker image and re-publishes to
-the MCP registry.
+The active release process uses release-please to synchronize `server.json`,
+Cargo and npm metadata. The hosted reusable `release.yml` then stages native
+assets, publishes npm using trusted OIDC and finalizes the original draft.
+The published release triggers the separate Docker and MCP registry workflows.
+See [CI and release recovery](CI.md) for the exact caller and recovery inputs.
 
 ---
 

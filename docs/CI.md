@@ -50,12 +50,58 @@ Runs on push to main + tags:
 - SBOM generation
 - MCP registry publish on version tags
 
-### `.github/workflows/release.yml`
+### `.github/workflows/release-please.yml` and `release.yml`
 
-Runs on version tags (`v*`):
-- Build release binaries for Linux x86_64 and Windows x86_64
-- Publish archives plus SHA-256 files and build attestations
-- Publish the matching npm launcher after release assets succeed
+Release-please creates a draft after the release PR merges. It invokes the
+hosted reusable workflow with the exact release ID, tag and immutable source
+commit. Native Linux x86_64, Windows x86_64 and macOS arm64 jobs build and
+attest the binary and installer archive. The workflow stages those assets on
+that draft ID, checks all six asset checksums and hosted build attestations,
+publishes the exact npm tarball and verifies npm registry integrity before
+finalizing the original draft. It does not change release notes or retag an
+existing tag.
+
+The normal build requires the workflow revision (`GITHUB_SHA`) to equal
+the immutable release source. GitHub's OIDC attestation records the workflow
+revision, not the checked-out commit. Keep main at the release PR merge commit
+until the release workflow starts. If main advances before it starts, the
+workflow stops before building rather than publishing mismatched provenance.
+Retrying a newer main revision cannot repair that mismatch. Recover an existing
+draft only if its original source-attested assets are already staged; otherwise
+coordinate a fresh version release on main. Never move a tag or reset main.
+
+Configure npm trusted publishing for `@dinglebear/rarcane` using:
+
+- Organization: `dinglebear-ai`
+- Repository: `rarcane`
+- Workflow filename: `release-please.yml` (the caller of `release.yml`)
+- Environment: leave empty; allow `npm publish`.
+
+The npm job runs on a hosted Ubuntu runner and uses npm OIDC with the pinned
+OIDC-capable CLI. No npm token or `npm whoami` preflight is needed. The GitHub
+`RELEASE_PLEASE_TOKEN` still owns the release and draft assets. See
+[npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) for the
+caller-workflow rule.
+
+To recover a failed publication after all assets were staged, first verify the
+original draft ID, exact release source SHA and migration/release notes. Use the
+**release-please** workflow's manual dispatch on `main`, providing all three
+recovery inputs:
+
+```sh
+gh workflow run release-please.yml --repo dinglebear-ai/rarcane --ref main \
+  -f recover_tag=vX.Y.Z -f recover_source_ref=FULL_SOURCE_SHA \
+  -f recover_release_id=NUMERIC_DRAFT_ID
+```
+
+This skips release-please and compilation, downloads only the existing draft
+assets by ID, verifies their checksums and attestations against the original
+source (including a draft still named `untagged-*` by GitHub), and publishes
+the package only if that exact registry version is not
+yet present. If it is present, the integrity must match the verified package.
+It refuses moved tags, changed assets and source/version mismatches. Do not
+create another draft or repoint an existing tag to a later workflow-fix commit.
+Leave recovery fields empty to run normal release-please.
 
 ## nextest configuration
 
