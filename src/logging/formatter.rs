@@ -378,8 +378,8 @@ where
         // - Development logs are easier to read in local time
         // - The file log (JSON) records full UTC timestamps for analysis
         // - HH:MM:SS is compact; ISO 8601 adds 15 chars of noise per line
-        let now = chrono::Local::now();
-        let ts = now.format("%H:%M:%S").to_string();
+        let now = jiff::ZonedDateTime::now();
+        let ts = now.strftime("%H:%M:%S").to_string();
         if ansi {
             write!(writer, "{}  ", ansi_dim(&ts))?;
         } else {

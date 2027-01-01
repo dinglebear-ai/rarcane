@@ -36,12 +36,13 @@ permissions: {}
 env:
   # REQUIRED under a compile wrapper (kache).
   CARGO_INCREMENTAL: "0"
-  # Persistent per-runner zccache compile store (replaces the old sccache dir).
 
 jobs:
   release-meta:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
     outputs:
       tag_name: ${{ steps.meta.outputs.tag_name }}
       release_name: ${{ steps.meta.outputs.release_name }}
@@ -67,9 +68,29 @@ jobs:
             echo "source_ref=${source_ref}"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Check out proposed immutable source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.meta.outputs.source_ref }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require release source commit on main
+        shell: bash
+        env:
+          SOURCE_REF: ${{ steps.meta.outputs.source_ref }}
+          TAG_NAME: ${{ steps.meta.outputs.tag_name }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_REF"
+          git fetch --no-tags origin '+refs/heads/main:refs/remotes/origin/main'
+          git merge-base --is-ancestor "$SOURCE_REF" origin/main
+          bash scripts/check-version-sync.sh
+          version="$(python3 scripts/cargo-version.py Cargo.toml)"
+          test "$TAG_NAME" = "v${version}"
+
   build:
     needs: release-meta
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.runner || 'ubuntu-24.04' }}
     timeout-minutes: 60
     permissions:
       contents: read
@@ -87,14 +108,22 @@ jobs:
             artifact: rarcane-windows-x86_64.exe
             archive: rarcane-windows-x86_64.tar.gz
             ext: ".exe"
+          - target: aarch64-apple-darwin
+            artifact: rarcane-macos-arm64
+            archive: rarcane-macos-arm64.tar.gz
+            ext: ""
+            runner: macos-15
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v6.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ needs.release-meta.outputs.source_ref }}
-      - name: Install pinned Rust toolchain + kache
-        uses: ./.github/actions/setup-rust-kache
+      # Release builds use fresh hosted runners; never use a tag-local
+      # cache action or import reusable compiler caches into publication.
+      - name: Install pinned Rust toolchain
+        uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4
         with:
-          toolchain: 1.97.1
+          toolchain: "1.99.1"
           targets: ${{ matrix.target }}
       - name: Install pinned cross toolchain
         if: matrix.target == 'x86_64-pc-windows-msvc'
@@ -108,16 +137,31 @@ jobs:
       - name: Build Windows binary
         if: matrix.target == 'x86_64-pc-windows-msvc'
         run: cargo xwin build --release --locked --target ${{ matrix.target }} --bin rarcane
+      - name: Build native Apple Silicon binary
+        if: matrix.target == 'aarch64-apple-darwin'
+        run: cargo build --release --locked --target aarch64-apple-darwin --bin rarcane
+      - name: Verify native Apple Silicon binary
+        if: matrix.target == 'aarch64-apple-darwin'
+        shell: bash
+        run: |
+          set -euo pipefail
+          binary=target/aarch64-apple-darwin/release/rarcane
+          file "$binary" | grep -E 'Mach-O.*arm64'
+          lipo -verify_arch arm64 "$binary"
+          "$binary" --version
       - name: Stage artifact and checksum
         shell: bash
         run: |
           set -euo pipefail
           cp "target/${{ matrix.target }}/release/rarcane${{ matrix.ext }}" "${{ matrix.artifact }}"
-          sha256sum "${{ matrix.artifact }}" > "${{ matrix.artifact }}.sha256"
+          checksum() {
+            if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi
+          }
+          checksum "${{ matrix.artifact }}" > "${{ matrix.artifact }}.sha256"
           mkdir archive
           cp "${{ matrix.artifact }}" "archive/rarcane${{ matrix.ext }}"
-          tar -C archive -czf "${{ matrix.archive }}" "rarcane${{ matrix.ext }}"
-          sha256sum "${{ matrix.archive }}" > "${{ matrix.archive }}.sha256"
+          COPYFILE_DISABLE=1 tar -C archive -czf "${{ matrix.archive }}" "rarcane${{ matrix.ext }}"
+          checksum "${{ matrix.archive }}" > "${{ matrix.archive }}.sha256"
       - name: Attest installer-consumed artifacts
         uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3.0.0
         with:
@@ -162,14 +206,16 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v6.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ needs.release-meta.outputs.source_ref }}
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 22
           registry-url: https://registry.npmjs.org
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dist/release-assets
           merge-multiple: true

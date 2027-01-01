@@ -34,19 +34,15 @@ pub async fn execute_tool_without_peer_for_test(
     name: &str,
     args: Value,
 ) -> anyhow::Result<Value> {
-    match name {
-        "arcane" => {
-            let action = ArcaneAction::from_mcp_args(&args)?;
-            if matches!(action.action.as_str(), "elicit_name" | "scaffold_intent") {
-                return Err(anyhow::anyhow!(
-                    "action={} requires an MCP peer",
-                    action.action
-                ));
-            }
-            execute_service_action(&state.service, &action).await
-        }
-        _ => Err(anyhow::anyhow!("unknown tool: {name}")),
+    let args = super::schemas::normalize_tool_args(name, args)?;
+    let action = ArcaneAction::from_mcp_args(&args)?;
+    if matches!(action.action.as_str(), "elicit_name" | "scaffold_intent") {
+        return Err(anyhow::anyhow!(
+            "action={} requires an MCP peer",
+            action.action
+        ));
     }
+    execute_service_action(&state.service, &action).await
 }
 
 async fn dispatch_arcane(

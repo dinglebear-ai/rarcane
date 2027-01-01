@@ -11,6 +11,7 @@ static DESTRUCTIVE_ENV_LOCK: Mutex<()> = Mutex::const_new(());
 
 fn stub_service() -> ArcaneService {
     let client = ArcaneClient::new(&ArcaneConfig {
+        legacy_api: false,
         api_url: "http://localhost:1".to_string(),
         api_key: "test-key".to_string(),
     })
@@ -144,7 +145,7 @@ fn every_registry_path_can_be_built_without_placeholders() {
             subaction: spec.subaction.map(str::to_owned),
             env_id: Some("env id".into()),
             id: Some("resource/id".into()),
-            params: json!({"backupId": "backup/id", "imageRef": "repo/image:tag", "confirm": true}),
+            params: json!({"backupId": "backup/id", "repository":"app", "imageRefs":"example:latest", "imageRef": "repo/image:tag", "confirm": true}),
         };
         validate_request(spec, &action).unwrap_or_else(|error| panic!("{}: {error}", spec.key()));
         let path = build_path(spec.path, &action).unwrap();
@@ -200,4 +201,96 @@ fn scaffold_intent_transformation_lives_in_service() {
         result["required_surfaces"],
         json!(["api", "cli", "mcp", "web"])
     );
+}
+
+#[test]
+fn v3_contract() {
+    let mut routes = Vec::new();
+    for spec in ACTION_SPECS.iter().filter(|s| !s.path.is_empty()) {
+        let action = ArcaneAction {
+            action: spec.action.into(),
+            subaction: spec.subaction.map(str::to_owned),
+            env_id: Some("AGENT".into()),
+            id: Some("RESOURCE".into()),
+            params: json!({"backupId":"BACKUP","confirm":true,"repository":"app","imageRefs":"app:test","imageRef":"app:test"}),
+        };
+        validate_request(spec, &action).unwrap();
+        let (method, path, query) = route(spec, &action, false).unwrap();
+        let command = query
+            .as_ref()
+            .and_then(|q| q["action"].as_str())
+            .map(|c| format!("?action={c}"))
+            .unwrap_or_default();
+        routes.push(format!("{} {method} {path}{command}", spec.key()));
+    }
+    routes.sort();
+    assert_eq!(
+        routes.join("\n"),
+        include_str!("../tests/arcane-3.6-routes.txt").trim_end()
+    );
+}
+
+#[test]
+fn route_preserves_legacy_and_translates_pagination() {
+    let spec = spec_for("container", Some("list")).unwrap();
+    let action=ArcaneAction::from_mcp_args(&json!({"action":"container","subaction":"list","envId":"a b","params":{"offset":7,"query":"web","sort_order":"asc","action":"ignore"}})).unwrap();
+    let (_, path, query) = route(spec, &action, false).unwrap();
+    assert_eq!(path, "/agents/a%20b/containers");
+    assert_eq!(
+        query,
+        Some(json!({"start":7,"limit":50,"order":"asc","search":"web"}))
+    );
+    let (_, path, query) = route(spec, &action, true).unwrap();
+    assert_eq!(path, "/environments/a%20b/containers");
+    assert_eq!(
+        query,
+        Some(json!({"offset":7,"limit":50,"sort_order":"asc","query":"web"}))
+    );
+    assert!(route(spec_for("container", Some("pause")).unwrap(), &action, true).is_err());
+}
+
+#[test]
+fn image_reference_without_resource_id_is_valid() {
+    let spec = spec_for("image-update", Some("check")).unwrap();
+    let action=ArcaneAction::from_mcp_args(&json!({"action":"image-update","subaction":"check","envId":"remote","params":{"imageRef":"example/app:1"}})).unwrap();
+    validate_request(spec, &action).unwrap();
+    let (_, path, query) = route(spec, &action, false).unwrap();
+    assert_eq!(path, "/agents/remote/images/updates/check");
+    assert_eq!(query, Some(json!({"imageRef":"example/app:1"})));
+}
+
+#[tokio::test]
+async fn agent_lifecycle_uses_confirmed_fixed_action_on_wire() {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = std::thread::spawn(move || {
+        let (mut socket, _) = listener.accept().unwrap();
+        let mut buf = [0; 2048];
+        let n = socket.read(&mut buf).unwrap();
+        let req = String::from_utf8_lossy(&buf[..n]);
+        assert!(req.starts_with("POST /api/agents/a/containers/c?action=pause HTTP/1.1"));
+        assert!(!req.contains("confirm"));
+        write!(socket,"HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: application/json\r\n\r\n{{\"data\":\"ok\"}}").unwrap();
+    });
+    let service = ArcaneService::new(
+        ArcaneClient::new(&ArcaneConfig {
+            api_url: format!("http://{address}"),
+            api_key: "dummy".into(),
+            legacy_api: false,
+        })
+        .unwrap(),
+    );
+    let action=ArcaneAction::from_mcp_args(&json!({"action":"container","subaction":"pause","envId":"a","id":"c","params":{"action":"restart","confirm":true}})).unwrap();
+    assert_eq!(service.dispatch(&action).await.unwrap(), json!("ok"));
+    server.join().unwrap();
+}
+
+#[test]
+fn rejects_non_object_params_before_dispatch() {
+    let action = ArcaneAction::from_mcp_args(
+        &json!({"action":"container","subaction":"list","envId":"test","params":[]}),
+    )
+    .unwrap();
+    assert!(validate_request(spec_for("container", Some("list")).unwrap(), &action).is_err());
 }

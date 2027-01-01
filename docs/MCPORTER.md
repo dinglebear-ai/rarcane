@@ -101,9 +101,9 @@ MCP resources are public contract, not implementation detail. Test every stable 
 
 - The resource URI resolves.
 - The returned content parses as JSON.
-- The tool name is `arcane`.
+- The catalog contains individually named `arcane_*` operations.
 - `inputSchema.type` is `object`.
-- `inputSchema.properties.action` exists.
+- Each tool has operation-specific properties and required fields. The legacy action field is not advertised.
 
 ## Generated CLIs
 

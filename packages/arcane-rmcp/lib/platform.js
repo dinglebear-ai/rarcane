@@ -25,7 +25,11 @@ function targetFor(platform = process.platform, arch = process.arch) {
     };
   }
 
-  throw new Error(`Unsupported platform ${platform}/${arch}. Supported targets: linux/x64, win32/x64.`);
+  if (platform === "darwin" && arch === "arm64") {
+    return { asset: "rarcane-macos-arm64.tar.gz", binary: "rarcane" };
+  }
+
+  throw new Error(`Unsupported platform ${platform}/${arch}. Supported targets: linux/x64, win32/x64, darwin/arm64.`);
 }
 
 function releaseVersion(env = process.env) {

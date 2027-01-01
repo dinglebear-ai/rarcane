@@ -37,6 +37,7 @@ pub mod testing {
 
     fn stub_service() -> ArcaneService {
         let client = ArcaneClient::new(&ArcaneConfig {
+            legacy_api: false,
             api_url: "http://localhost:1/stub".into(),
             api_key: "test".into(),
         })
@@ -113,6 +114,12 @@ pub mod testing {
             ),
         ];
 
+        // Deterministic fixture-only key; deployed OAuth requires an independent secret.
+        let mut vars = vars;
+        vars.push((
+            "RARCANE_MCP_TOKEN_ENCRYPTION_KEY".into(),
+            "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f".into(),
+        ));
         let auth_config = lab_auth::config::AuthConfigBuilder::new()
             .env_prefix("RARCANE_MCP")
             .session_cookie_name("example_mcp_session")

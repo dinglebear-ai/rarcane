@@ -178,16 +178,19 @@ async fn oauth_token_enforces_read_and_write_action_scopes() {
             iat: now,
             jti: "route-test".into(),
             scope: crate::actions::READ_SCOPE.into(),
-            azp: String::new(),
+            azp: "oauth-client-fixture".into(),
+            nbf: None,
+            identity_issuer: Some("https://accounts.google.com".into()),
+            identity_credential_id: None,
+            grant_family: None,
         })
         .expect("token should issue");
 
     let read = mcp_call(
         state.clone(),
         &token,
-        serde_json::json!({
-            "action": "status"
-        }),
+        "arcane_status",
+        serde_json::json!({}),
     )
     .await;
     assert_eq!(read.status(), StatusCode::OK);
@@ -205,11 +208,10 @@ async fn oauth_token_enforces_read_and_write_action_scopes() {
     );
 
     let write = mcp_call(
-        state,
+        state.clone(),
         &token,
+        "arcane_container_delete",
         serde_json::json!({
-            "action": "container",
-            "subaction": "delete",
             "envId": "test",
             "id": "container",
             "params": {"confirm": true}
@@ -225,11 +227,17 @@ async fn oauth_token_enforces_read_and_write_action_scopes() {
         "unexpected write response: {}",
         String::from_utf8_lossy(&write_body)
     );
+    let legacy = mcp_call(state, &token, "arcane", serde_json::json!({"action":"container","subaction":"delete","envId":"test","id":"container","params":{"confirm":true}})).await;
+    let body = axum::body::to_bytes(legacy.into_body(), 64 * 1024)
+        .await
+        .unwrap();
+    assert!(String::from_utf8_lossy(&body).contains("requires scope: rarcane:write"));
 }
 
 async fn mcp_call(
     state: crate::server::AppState,
     token: &str,
+    name: &str,
     arguments: serde_json::Value,
 ) -> axum::response::Response {
     router(state)
@@ -246,7 +254,7 @@ async fn mcp_call(
                         "jsonrpc": "2.0",
                         "id": 1,
                         "method": "tools/call",
-                        "params": {"name": "arcane", "arguments": arguments}
+                        "params": {"name": name, "arguments": arguments}
                     }))
                     .expect("request should serialize"),
                 ))

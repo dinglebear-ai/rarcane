@@ -65,6 +65,7 @@ async fn rejects_an_upstream_response_declared_over_the_limit() {
         std::thread::sleep(std::time::Duration::from_millis(100));
     });
     let client = ArcaneClient::new(&ArcaneConfig {
+        legacy_api: false,
         api_url: format!("http://{address}"),
         api_key: "test".into(),
     })
@@ -79,4 +80,50 @@ async fn rejects_an_upstream_response_declared_over_the_limit() {
         "unexpected error: {error:?}"
     );
     server.join().expect("server thread should finish");
+}
+
+#[test]
+fn progress_requires_completion_and_rejects_errors() {
+    assert_eq!(
+        decode_progress(b"{\"activityId\":\"1\"}\n{\"done\":true}\n").unwrap()[1]["done"],
+        true
+    );
+    assert!(matches!(
+        decode_progress(br#"{"activityId":"1"}"#),
+        Err(ArcaneError::ProgressIncomplete)
+    ));
+    assert!(matches!(
+        decode_progress(br#"{"error":"failed"}"#),
+        Err(ArcaneError::ProgressFailed)
+    ));
+    assert!(matches!(
+        decode_progress(br#"{"done":true}{"#),
+        Err(ArcaneError::Decode(_))
+    ));
+}
+
+#[tokio::test]
+async fn redirects_and_sensitive_error_bodies_are_not_forwarded() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut request = [0_u8; 2048];
+        let _ = stream.read(&mut request).unwrap();
+        let body = r#"{"message":"fixture-secret"}"#;
+        write!(stream, "HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:1/api\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", body.len(), body).unwrap();
+    });
+    let client = ArcaneClient::new(&ArcaneConfig {
+        legacy_api: false,
+        api_url: format!("http://{address}"),
+        api_key: "fixture-secret".into(),
+    })
+    .unwrap();
+    let err = client
+        .request(Method::GET, "/status", None, None, None)
+        .await
+        .unwrap_err();
+    assert_eq!(err.status(), Some(reqwest::StatusCode::FOUND));
+    assert!(!err.to_string().contains("fixture-secret"));
+    server.join().unwrap();
 }

@@ -1,125 +1,84 @@
-use crate::actions::action_names;
+use super::{normalize_tool_args, operation_name, tool_definitions};
+use crate::actions::{ACTION_SPECS, ArcaneAction, spec_for};
+use serde_json::{Value, json};
+use std::collections::BTreeSet;
 
-use super::tool_definitions;
-
-#[test]
-fn schema_action_enum_comes_from_action_metadata() {
-    let tools = tool_definitions();
-    let enum_values = tools[0]["inputSchema"]["properties"]["action"]["enum"]
-        .as_array()
-        .expect("action enum should be an array")
+fn schema(name: &str) -> &'static Value {
+    &tool_definitions()
         .iter()
-        .map(|value| value.as_str().expect("action enum values are strings"))
-        .collect::<Vec<_>>();
-
-    assert_eq!(enum_values, action_names());
+        .find(|tool| tool["name"] == name)
+        .expect("operation exists")["inputSchema"]
 }
 
 #[test]
-fn schema_exposes_arcane_dispatch_fields() {
-    let schema = &tool_definitions()[0]["inputSchema"]["properties"];
-    assert_eq!(schema["subaction"]["type"], "string");
-    assert_eq!(schema["envId"]["type"], "string");
-    assert_eq!(schema["id"]["type"], "string");
-    assert_eq!(schema["params"]["type"], "object");
+fn every_spec_has_exactly_one_operation_schema() {
+    let names: BTreeSet<_> = tool_definitions()
+        .iter()
+        .map(|tool| tool["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(names.len(), ACTION_SPECS.len());
+    assert!(!names.contains("arcane"));
+    for spec in ACTION_SPECS {
+        let name = operation_name(spec);
+        assert!(names.contains(name.as_str()));
+        assert_eq!(schema(&name)["additionalProperties"], false);
+        let args = normalize_tool_args(&name, json!({})).unwrap();
+        let action = ArcaneAction::from_mcp_args(&args).unwrap();
+        assert_eq!(
+            spec_for(&action.action, action.subaction.as_deref()).unwrap(),
+            spec
+        );
+    }
 }
 
 #[test]
-fn schema_disallows_unknown_top_level_properties() {
-    let tools = tool_definitions();
-    assert_eq!(tools[0]["inputSchema"]["additionalProperties"], false);
-}
-
-#[test]
-fn schema_exposes_action_specific_subactions_and_requirements() {
-    let schema = &tool_definitions()[0]["inputSchema"];
-    let rules = schema["allOf"]
-        .as_array()
-        .expect("conditional action rules");
-    let container = rules
-        .iter()
-        .find(|rule| rule["if"]["properties"]["action"]["const"] == "container")
-        .expect("container rule");
-    assert!(
-        container["then"]["properties"]["subaction"]["enum"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|value| value == "list")
+fn operations_have_distinct_required_fields() {
+    assert_eq!(
+        schema("arcane_container_get")["required"],
+        json!(["envId", "id"])
+    );
+    assert_eq!(
+        schema("arcane_container_list")["required"],
+        json!(["envId"])
+    );
+    let restore = schema("arcane_volume_restore");
+    assert_eq!(
+        restore["properties"]["params"]["properties"]["backupId"]["type"],
+        "string"
+    );
+    assert_eq!(
+        restore["properties"]["params"]["properties"]["confirm"]["const"],
+        true
     );
     assert!(
-        container["then"]["required"]
+        restore["required"]
             .as_array()
             .unwrap()
-            .iter()
-            .any(|value| value == "subaction")
+            .contains(&json!("params"))
     );
-
-    let get = rules
-        .iter()
-        .find(|rule| {
-            rule["if"]["properties"]["action"]["const"] == "container"
-                && rule["if"]["properties"]["subaction"]["const"] == "get"
-        })
-        .expect("container:get rule");
-    let required = get["then"]["required"].as_array().unwrap();
-    assert!(required.iter().any(|value| value == "envId"));
-    assert!(required.iter().any(|value| value == "id"));
-
-    let restore = rules
-        .iter()
-        .find(|rule| {
-            rule["if"]["properties"]["action"]["const"] == "volume"
-                && rule["if"]["properties"]["subaction"]["const"] == "restore"
-        })
-        .expect("volume:restore rule");
-    assert!(
-        restore["then"]["required"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|value| value == "params")
-    );
-    assert!(
-        restore["then"]["properties"]["params"]["required"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|value| value == "backupId")
+    assert_eq!(
+        schema("arcane_environment_get")["anyOf"],
+        json!([{"required":["id"]},{"required":["envId"]}])
     );
 }
 
 #[test]
-fn environment_single_resource_schema_accepts_id_or_env_id() {
-    let rules = tool_definitions()[0]["inputSchema"]["allOf"]
-        .as_array()
-        .expect("conditional action rules");
-    let get = rules
-        .iter()
-        .find(|rule| {
-            rule["if"]["properties"]["action"]["const"] == "environment"
-                && rule["if"]["properties"]["subaction"]["const"] == "get"
-        })
-        .expect("environment:get rule");
-
-    let alternatives = get["then"]["anyOf"]
-        .as_array()
-        .expect("environment:get should accept either identifier field");
-    assert!(
-        alternatives
-            .iter()
-            .any(|alternative| alternative["required"] == serde_json::json!(["id"]))
+fn explicit_operation_does_not_accept_dispatch_overrides() {
+    let args =
+        normalize_tool_args("arcane_container_get", json!({"envId":"local", "id":"c"})).unwrap();
+    assert_eq!(
+        args,
+        json!({"action": "container", "subaction":"get", "envId":"local", "id":"c"})
     );
-    assert!(
-        alternatives
-            .iter()
-            .any(|alternative| alternative["required"] == serde_json::json!(["envId"]))
+    assert!(normalize_tool_args("arcane_container_get", json!({"action":"help"})).is_err());
+    assert!(normalize_tool_args("arcane_container_get", json!({"subaction":"delete"})).is_err());
+    assert!(normalize_tool_args("arcane_unknown", json!({})).is_err());
+    assert_eq!(
+        normalize_tool_args("arcane", json!({"action":"help"})).unwrap(),
+        json!({"action":"help"})
     );
-    assert!(
-        !get["then"]["required"]
-            .as_array()
-            .expect("required fields")
-            .iter()
-            .any(|field| field == "id")
+    assert_eq!(
+        normalize_tool_args("arcane_help", json!({"family":"container"})).unwrap(),
+        json!({"action":"help","subaction":"container"})
     );
 }

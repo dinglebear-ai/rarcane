@@ -8,6 +8,7 @@
 # Usage: check-version-sync.sh [PROJECT_DIR]
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="${1:-.}"
 cd "$PROJECT_DIR"
 
@@ -30,7 +31,22 @@ add_toml_version() { # path
   return 0
 }
 
-add_toml_version "Cargo.toml"
+if [ -f Cargo.toml ]; then
+  cargo_version=$(python3 "$SCRIPT_DIR/cargo-version.py" Cargo.toml)
+  versions+=("Cargo.toml=$cargo_version")
+  files_checked+=("Cargo.toml")
+  if [ -f Cargo.lock ]; then
+    workspace_versions=$(python3 -c 'import tomllib; data=tomllib.load(open("Cargo.lock","rb")); local=[p for p in data["package"] if p["name"] in ("rarcane","xtask") and "source" not in p]; assert {p["name"] for p in local}=={"rarcane","xtask"}; print(" ".join(p["name"]+"="+p["version"] for p in local))')
+    for workspace_version in $workspace_versions; do
+      versions+=("Cargo.lock $workspace_version")
+    done
+    files_checked+=("Cargo.lock")
+  fi
+fi
+if [ -f version.txt ]; then
+  versions+=("version.txt=$(cat version.txt)")
+  files_checked+=("version.txt")
+fi
 add_toml_version "pyproject.toml"
 add_json_version "package.json"
 

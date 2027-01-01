@@ -1,12 +1,12 @@
 {
   "name": "rarcane",
-  "description": "MCP server and CLI for Arcane: manage Docker containers, images, networks, volumes, and Compose projects over stdio or streamable HTTP, with auth.",
+  "description": "Arcane API client with individually named MCP operations and CLI commands.",
   "author": {
     "name": "jmagar"
   },
   "homepage": "https://rarcane.dinglebear.ai",
   "repository": "https://github.com/dinglebear-ai/rarcane",
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "keywords": [
     "rarcane",
     "arcane",
@@ -23,7 +23,7 @@
     "server_url": {
       "type": "string",
       "title": "Server URL",
-      "description": "Base URL of the MCP HTTP server this Claude Code session connects to. If running locally: keep http://localhost:40110. If connecting to a remote server: set to http://hostname:40110 or https://rarcane.yourdomain.com. Do NOT include a trailing /mcp — the plugin appends it automatically.",
+      "description": "Base URL of the MCP HTTP server this Claude Code session connects to. If running locally: keep http://localhost:40110. If connecting to a remote server: set to http://hostname:40110 or https://rarcane.yourdomain.com. Do NOT include a trailing /mcp \u2014 the plugin appends it automatically.",
       "required": true,
       "default": "http://localhost:40110"
     },
@@ -37,7 +37,7 @@
     "no_auth": {
       "type": "boolean",
       "title": "Disable service auth",
-      "description": "Run the MCP server without authentication. ONLY safe when the server is bound to 127.x (loopback). Use this for local development only — never expose an unauthed MCP server on a network interface.",
+      "description": "Run the MCP server without authentication. ONLY safe when the server is bound to 127.x (loopback). Use this for local development only \u2014 never expose an unauthed MCP server on a network interface.",
       "required": true,
       "default": false
     },
@@ -86,6 +86,14 @@
       "title": "Arcane API key",
       "description": "API key or bearer token for authenticating to the upstream Arcane API. Generate one in the Arcane admin panel. Maps to the RARCANE_API_KEY env var. Never stored in config.toml.",
       "sensitive": true,
+      "default": ""
+    },
+    "token_encryption_key": {
+      "type": "string",
+      "title": "OAuth token encryption key",
+      "description": "Persistent 32-byte key required for hosted OAuth mode. Keep the configured key secure and stable.",
+      "sensitive": true,
+      "required": false,
       "default": ""
     }
   }

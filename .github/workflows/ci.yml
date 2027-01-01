@@ -32,7 +32,6 @@ env:
   RUST_BACKTRACE: 1
   # REQUIRED under a compile wrapper (kache).
   CARGO_INCREMENTAL: "0"
-  # Persistent per-runner zccache compile store (replaces the old sccache dir).
 
 jobs:
   # ── fmt: cargo fmt --check ──────────────────────────────────────────────────
@@ -41,11 +40,14 @@ jobs:
     runs-on: ci-pool-rust
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install Rust and kache
         uses: ./.github/actions/setup-rust-kache
         with:
+          s3-endpoint: ${{ vars.KACHE_S3_ENDPOINT }}
           components: rustfmt
 
       - name: cargo fmt --check
@@ -57,15 +59,18 @@ jobs:
     runs-on: ci-pool-rust
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install Rust and kache
         uses: ./.github/actions/setup-rust-kache
         with:
+          s3-endpoint: ${{ vars.KACHE_S3_ENDPOINT }}
           components: clippy
 
       - name: cargo clippy -- -D warnings
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --all-targets --locked -- -D warnings
 
   # ── test: cargo nextest run --profile ci ─────────────────────────────────────
   test:
@@ -73,16 +78,20 @@ jobs:
     runs-on: ci-pool-rust
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install Rust and kache
         uses: ./.github/actions/setup-rust-kache
+        with:
+          s3-endpoint: ${{ vars.KACHE_S3_ENDPOINT }}
 
       - name: Install cargo-nextest
         uses: taiki-e/install-action@95cc2373c3f00275e315c306e56fef1c7a8854c0 # cargo-nextest
 
-      - name: cargo nextest run --profile ci
-        run: cargo nextest run --profile ci
+      - name: cargo nextest run --locked --profile ci
+        run: cargo nextest run --locked --profile ci
 
   # ── toml: taplo check ─────────────────────────────────────────────────────────
   toml:
@@ -90,7 +99,9 @@ jobs:
     runs-on: ci-pool-ops
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Fails when Cargo.toml, package.json, server.json and the plugin
       # manifests disagree on the version. Previously reachable only by hand.
@@ -111,12 +122,15 @@ jobs:
     runs-on: ci-pool-ops
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Install Rust and kache
         uses: ./.github/actions/setup-rust-kache
+        with:
+          s3-endpoint: ${{ vars.KACHE_S3_ENDPOINT }}
 
       - name: Check PATTERNS.md contracts
         run: cargo xtask patterns
@@ -148,28 +162,21 @@ jobs:
   # ── deny: dependency advisories, licenses, bans, sources ─────────────────────
   audit:
     name: Cargo Deny
-    runs-on: ci-pool-rust
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-
-      - name: cargo deny check
-        uses: EmbarkStudios/cargo-deny-action@3c6349835b2b7b196a839186cb8b78e02f7b5f25 # v2
-        env:
-          # cargo-deny only reads dependency metadata. Pin the toolchain already
-          # baked into the isolated action image so rust-toolchain.toml does not
-          # trigger an impossible network install inside the container.
-          RUSTUP_TOOLCHAIN: 1.85.0
-        with:
-          command: check
-          arguments: --all-features
+    uses: dinglebear-ai/workflows/.github/workflows/rust-security.yml@2b3ffb0e3d961eb38b4a4299afdeeebbdda56b93
+    with:
+      toolchain: "1.99.1"
+      cargo-deny-version: "0.19.8"
+      command: cargo deny --all-features check
+      timeout-minutes: 20
 
   npm:
     name: npm launcher
     runs-on: ci-pool-typescript
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v6.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 22

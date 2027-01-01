@@ -101,10 +101,9 @@ impl ArcaneService {
         }
         let spec = validate_service_action(&action.action, action.subaction.as_deref())?;
         validate_request(spec, action)?;
-        let path = build_path(spec.path, action)?;
-        let query = query_params(spec, action)?;
+        let (method, path, query) = route(spec, action, self.client.legacy_api)?;
         let body = body_params(spec.body, &action.params);
-        let method = Method::from_bytes(spec.method.as_bytes())?;
+
         let value = self
             .client
             .request(method, &path, query.as_ref(), body.as_ref(), spec.timeout())
@@ -220,6 +219,12 @@ pub fn validate_service_action(
 }
 
 fn validate_request(spec: &crate::actions::ActionSpec, action: &ArcaneAction) -> Result<()> {
+    if !action.params.is_object() {
+        return Err(ValidationError::WrongType {
+            field: "params".into(),
+        }
+        .into());
+    }
     if spec.requires_env && action.env_id.as_deref().unwrap_or_default().is_empty() {
         return Err(ValidationError::MissingEnvId {
             action: action.action.clone(),
@@ -230,7 +235,9 @@ fn validate_request(spec: &crate::actions::ActionSpec, action: &ArcaneAction) ->
     if let Some(label) = spec.id_label
         && action.id.as_deref().unwrap_or_default().is_empty()
     {
-        if spec.action == "environment" {
+        if spec.action == "image-update" && spec.subaction == Some("check") {
+            // Either an ID or a reference is accepted below.
+        } else if spec.action == "environment" {
             // Preserve TypeScript prior art: environment single-resource ops accept envId fallback.
             if action.env_id.as_deref().unwrap_or_default().is_empty() {
                 return Err(ValidationError::MissingId {
@@ -288,6 +295,185 @@ fn validate_request(spec: &crate::actions::ActionSpec, action: &ArcaneAction) ->
     Ok(())
 }
 
+/// Resolve templates before interpolating identifiers. Never retry a mutation
+/// against another API version: even an unsuccessful response can follow a write.
+fn route(
+    spec: &crate::actions::ActionSpec,
+    action: &ArcaneAction,
+    legacy: bool,
+) -> Result<(Method, String, Option<Value>)> {
+    let mut method = Method::from_bytes(spec.method.as_bytes())?;
+    if legacy {
+        anyhow::ensure!(legacy_supported(spec), "{} requires Arcane 3", spec.key());
+        return Ok((
+            method,
+            build_path(spec.path, action)?,
+            query_params(spec, action)?,
+        ));
+    }
+    let sub = spec.subaction.unwrap_or_default();
+    let mut template = spec
+        .path
+        .replacen("/environments", "/agents", 1)
+        .replacen("/container-registries", "/registries", 1)
+        .replace("/image-updates/", "/images/updates/");
+    let mut query = v3_query(spec, action)?;
+    let mut command = None;
+    match (spec.action, sub) {
+        ("environment" | "project" | "registry" | "gitops", "update") => method = Method::PATCH,
+        ("container", "start" | "restart" | "stop" | "pause" | "unpause") => {
+            template = "/agents/{envId}/containers/{id}".into();
+            command = Some(sub);
+        }
+        ("project", "destroy") => template = "/agents/{envId}/projects/{id}".into(),
+        ("project", "up" | "pull" | "redeploy") => {
+            template = "/agents/{envId}/projects/{id}/deploy".into();
+            command = Some(sub);
+        }
+        ("project", "restart" | "down" | "archive" | "unarchive") => {
+            template = "/agents/{envId}/projects/{id}".into();
+            command = Some(sub);
+        }
+        ("system", "start-all" | "stop-all" | "start-stopped") => {
+            template = "/agents/{envId}/system/containers".into();
+            command = Some(match sub {
+                "start-all" => "startall",
+                "stop-all" => "stopall",
+                _ => "startstopped",
+            });
+        }
+        ("gitops", "sync") | ("registry", "test") => {
+            template = if spec.action == "gitops" {
+                "/agents/{envId}/gitops/syncs/{id}"
+            } else {
+                "/registries/{id}"
+            }
+            .into();
+            command = Some(sub);
+        }
+        ("gitops", "browse") => template = "/agents/{envId}/gitops/syncs/{id}/files".into(),
+        ("volume", "browse") => template = "/agents/{envId}/volumes/{id}/workspace".into(),
+        ("volume", "delete-backup") => {
+            template = "/agents/{envId}/volumes/backups/{backupId}".into()
+        }
+        ("volume", "restore" | "restore-files") => {
+            template = "/agents/{envId}/volumes/{id}/backups/{backupId}".into();
+            command = Some(if sub == "restore" {
+                "restore"
+            } else {
+                "restorefiles"
+            });
+        }
+        ("image-update", "check") if action.id.as_deref().unwrap_or_default().is_empty() => {
+            template = "/agents/{envId}/images/updates/check".into()
+        }
+        ("image-update", "check-all" | "check-batch") => {
+            template = "/agents/{envId}/images/updates/check".into();
+            command = Some(if sub == "check-all" { "all" } else { "batch" });
+        }
+        ("vulnerability", "scanner-status") => {
+            template = "/agents/{envId}/vulnerabilities/scanner".into()
+        }
+        ("vulnerability", "ignore") => template = "/agents/{envId}/vulnerabilities/ignored".into(),
+        ("vulnerability", "unignore") => {
+            template = "/agents/{envId}/vulnerabilities/ignored/{id}".into()
+        }
+        _ => {}
+    }
+    if let Some(command) = command {
+        query.insert("action".into(), Value::from(command));
+    }
+    Ok((
+        method,
+        build_path(&template, action)?,
+        (!query.is_empty()).then_some(Value::Object(query)),
+    ))
+}
+
+fn legacy_supported(spec: &crate::actions::ActionSpec) -> bool {
+    spec.path.is_empty()
+        || spec.path.starts_with("/environments")
+        || spec.path.starts_with("/container-registries")
+}
+
+fn v3_query(
+    spec: &crate::actions::ActionSpec,
+    action: &ArcaneAction,
+) -> Result<serde_json::Map<String, Value>> {
+    let mut query = serde_json::Map::new();
+    if spec.method != "GET" {
+        return Ok(query);
+    }
+    let params = &action.params;
+    if is_paginated(spec) || params.get("start").is_some() || params.get("offset").is_some() {
+        let key = if params.get("start").is_some() {
+            "start"
+        } else {
+            "offset"
+        };
+        query.insert(
+            "start".into(),
+            pagination_value(params, key, 0, i64::MAX as u64)?.into(),
+        );
+    }
+    if is_paginated(spec) || params.get("limit").is_some() {
+        let max = if spec.action == "registry" && spec.subaction == Some("tags-list") {
+            100
+        } else {
+            200
+        };
+        let limit = pagination_value(params, "limit", 50, max)?;
+        if limit == 0 {
+            return Err(ValidationError::OutOfRange {
+                field: "limit".into(),
+                min: 1,
+                max,
+            }
+            .into());
+        }
+        query.insert("limit".into(), limit.into());
+    }
+    for key in [
+        "query",
+        "sort_order",
+        "search",
+        "sort",
+        "order",
+        "path",
+        "imageRef",
+        "imageRefs",
+        "repository",
+        "label",
+        "status",
+        "inUse",
+        "name",
+        "updates",
+        "archived",
+        "tags",
+        "type",
+        "severity",
+        "includeTotal",
+        "groupBy",
+        "mode",
+        "projectId",
+        "repositoryId",
+        "autoSync",
+    ] {
+        if let Some(value) = params.get(key) {
+            if !(value.is_string() || value.is_boolean() || value.is_number()) {
+                return Err(ValidationError::WrongType { field: key.into() }.into());
+            }
+            let name = match key {
+                "query" => "search",
+                "sort_order" => "order",
+                _ => key,
+            };
+            query.insert(name.into(), value.clone());
+        }
+    }
+    Ok(query)
+}
+
 fn build_path(template: &str, action: &ArcaneAction) -> Result<String> {
     let env_id = action.env_id.as_deref().unwrap_or_default();
     let id = action
@@ -304,10 +490,16 @@ fn build_path(template: &str, action: &ArcaneAction) -> Result<String> {
         .get("backupId")
         .and_then(Value::as_str)
         .unwrap_or_default();
+    for (name, value) in [("id", id), ("envId", env_id), ("backupId", backup_id)] {
+        if template.contains(&format!("{{{name}}}")) && matches!(value, "." | "..") {
+            return Err(ValidationError::InvalidPath { field: name.into() }.into());
+        }
+    }
     let mut path = template.replace("{envId}", &encode_path_segment(env_id));
     path = path.replace("{id}", &encode_path_segment(id));
     path = path.replace("{backupId}", &encode_path_segment(backup_id));
-    if action.action == "image-update"
+    if template.starts_with("/environments/")
+        && action.action == "image-update"
         && action.subaction.as_deref() == Some("check")
         && action.id.as_deref().unwrap_or_default().is_empty()
     {
@@ -348,7 +540,7 @@ fn query_params(spec: &crate::actions::ActionSpec, action: &ArcaneAction) -> Res
 fn is_paginated(spec: &crate::actions::ActionSpec) -> bool {
     matches!(
         spec.subaction,
-        Some("list" | "browse" | "list-backups" | "list-ignored")
+        Some("list" | "browse" | "list-backups" | "list-ignored" | "repositories" | "tags-list")
     )
 }
 
@@ -417,6 +609,8 @@ fn help_value(domain: Option<&str>) -> Value {
                 "destructive": spec.destructive,
                 "requiresEnvId": spec.requires_env,
                 "requiresId": spec.id_label,
+                "requiresParams": spec.required_params,
+                "requiresV3": !legacy_supported(spec),
             })
         })
         .collect::<Vec<_>>();

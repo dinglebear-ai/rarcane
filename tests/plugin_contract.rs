@@ -22,6 +22,7 @@ fn plugin_manifests_exist_for_all_supported_hosts() {
         "plugins/rarcane/.codex-plugin/plugin.json",
         "plugins/rarcane/gemini-extension.json",
         "plugins/rarcane/.mcp.json",
+        "plugins/rarcane/mcp.codex.json",
         "plugins/rarcane/skills/rarcane/SKILL.md",
     ] {
         assert!(std::path::Path::new(path).exists(), "{path} should exist");
@@ -37,6 +38,37 @@ fn plugin_manifests_share_identity_and_connection_settings() {
 
     assert_eq!(claude["name"], "rarcane");
     assert_eq!(codex["name"], "rarcane-mcp");
+    assert_eq!(codex["mcpServers"], "./mcp.codex.json");
+    let codex_mcp = json("plugins/rarcane/mcp.codex.json");
+    assert_eq!(codex_mcp["mcpServers"]["rarcane"]["command"], "rarcane");
+    assert_eq!(
+        codex_mcp["mcpServers"]["rarcane"]["args"],
+        serde_json::json!(["mcp"])
+    );
+    assert!(codex_mcp["mcpServers"]["rarcane"].get("env").is_none());
+    assert_eq!(mcp["mcpServers"]["rarcane"]["type"], "stdio");
+    let env = mcp["mcpServers"]["rarcane"]["env"]
+        .as_object()
+        .expect("Claude runtime env mapping");
+    for (key, field) in [
+        ("RARCANE_API_URL", "rarcane_api_url"),
+        ("RARCANE_API_KEY", "rarcane_api_key"),
+        ("RARCANE_MCP_TOKEN", "api_token"),
+        ("RARCANE_MCP_NO_AUTH", "no_auth"),
+        ("RARCANE_MCP_AUTH_MODE", "auth_mode"),
+        ("RARCANE_MCP_PUBLIC_URL", "public_url"),
+        ("RARCANE_MCP_GOOGLE_CLIENT_ID", "google_client_id"),
+        ("RARCANE_MCP_GOOGLE_CLIENT_SECRET", "google_client_secret"),
+        ("RARCANE_MCP_AUTH_ADMIN_EMAIL", "auth_admin_email"),
+        ("RARCANE_MCP_TOKEN_ENCRYPTION_KEY", "token_encryption_key"),
+    ] {
+        assert_eq!(env[key], format!("${{user_config.{field}}}"));
+        assert!(claude["userConfig"].get(field).is_some());
+    }
+    assert_eq!(
+        claude["userConfig"]["token_encryption_key"]["sensitive"],
+        true
+    );
     assert_eq!(gemini["name"], "rarcane-mcp");
 
     assert!(claude["repository"].as_str().unwrap().ends_with("/rarcane"));
@@ -74,10 +106,10 @@ fn plugin_manifests_share_identity_and_connection_settings() {
         );
     }
 
-    assert_eq!(mcp["mcpServers"]["rarcane"]["command"], "npx");
+    assert_eq!(mcp["mcpServers"]["rarcane"]["command"], "rarcane");
     assert_eq!(
         mcp["mcpServers"]["rarcane"]["args"],
-        serde_json::json!(["-y", "@dinglebear/rarcane", "mcp"])
+        serde_json::json!(["mcp"])
     );
     assert_eq!(
         gemini["mcpServers"]["rarcane"]["url"],
@@ -309,7 +341,11 @@ fn oauth_setup_command(data_dir: &std::path::Path) -> Command {
         .env("RARCANE_MCP_PUBLIC_URL", "https://mcp.rarcane.test")
         .env("RARCANE_MCP_GOOGLE_CLIENT_ID", "test-client-id")
         .env("RARCANE_MCP_GOOGLE_CLIENT_SECRET", "test-client-secret")
-        .env("RARCANE_MCP_AUTH_ADMIN_EMAIL", "admin@rarcane.test");
+        .env("RARCANE_MCP_AUTH_ADMIN_EMAIL", "admin@rarcane.test")
+        .env(
+            "RARCANE_MCP_TOKEN_ENCRYPTION_KEY",
+            "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        );
     cmd
 }
 
@@ -418,6 +454,21 @@ fn oauth_missing_admin_email_produces_blocking_failure() {
     );
 }
 
+#[test]
+fn oauth_missing_encryption_key_blocks_setup() {
+    let dir = tempdir().unwrap();
+    let output = oauth_setup_command(dir.path())
+        .env_remove("RARCANE_MCP_TOKEN_ENCRYPTION_KEY")
+        .args(["setup", "plugin-hook", "--no-repair"])
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(
+        blocking_failure_codes(&output)
+            .contains(&"missing_or_invalid_oauth_encryption_key".to_owned())
+    );
+}
+
 // ── write_env OAuth branch (L28) ──────────────────────────────────────────────
 //
 // When `auth_mode = OAuth` with all OAuth fields set, `setup repair` must
@@ -461,5 +512,65 @@ fn setup_repair_oauth_writes_oauth_env_lines() {
         env_file.contains("RARCANE_MCP_AUTH_ADMIN_EMAIL=admin@rarcane.test"),
         ".env should contain RARCANE_MCP_AUTH_ADMIN_EMAIL"
     );
+    assert!(env_file.contains("RARCANE_MCP_TOKEN_ENCRYPTION_KEY=000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"));
     assert_env_file_mode(&data_dir.join(".env"));
+}
+
+#[test]
+fn claude_settings_boot_the_installed_stdio_binary_without_local_credentials() {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let fixture = tempdir().unwrap();
+    let mcp = json("plugins/rarcane/.mcp.json");
+    let claude = json("plugins/rarcane/.claude-plugin/plugin.json");
+    let server = &mcp["mcpServers"]["rarcane"];
+    let settings = serde_json::json!({
+        "rarcane_api_url":"https://fixture.invalid", "rarcane_api_key":"fixture-only-key",
+        "auth_mode":"bearer", "no_auth":false,
+    });
+    let mut cmd = Command::new(example_bin());
+    cmd.env_clear()
+        .current_dir(fixture.path())
+        .env("HOME", fixture.path())
+        .env("RARCANE_HOME", fixture.path())
+        .env("PATH", std::env::var("PATH").unwrap_or_default())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    for (name, placeholder) in server["env"].as_object().unwrap() {
+        let key = placeholder
+            .as_str()
+            .unwrap()
+            .strip_prefix("${user_config.")
+            .unwrap()
+            .strip_suffix('}')
+            .unwrap();
+        let setting = settings
+            .get(key)
+            .unwrap_or(&claude["userConfig"][key]["default"]);
+        let value = match setting {
+            Value::String(value) => value.clone(),
+            Value::Bool(value) => value.to_string(),
+            Value::Null => String::new(),
+            other => panic!("unexpected fixture setting type: {other}"),
+        };
+        cmd.env(name, value);
+    }
+    let mut child = cmd
+        .args(
+            server["args"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|arg| arg.as_str().unwrap()),
+        )
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(b"{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-11-25\",\"capabilities\":{},\"clientInfo\":{\"name\":\"fixture\",\"version\":\"1\"}}}\n").unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success(), "fixture MCP initialize failed");
+    let initialized: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert!(initialized["result"]["capabilities"]["tools"].is_object());
+    assert!(!String::from_utf8_lossy(&output.stdout).contains("fixture-only-key"));
 }

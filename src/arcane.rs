@@ -17,6 +17,7 @@ pub struct ArcaneClient {
     http: reqwest::Client,
     base_url: String,
     api_key: String,
+    pub(crate) legacy_api: bool,
     permits: Arc<Semaphore>,
 }
 
@@ -25,6 +26,12 @@ const MAX_CONCURRENT_UPSTREAM_REQUESTS: usize = 16;
 
 #[derive(Debug, Error)]
 pub enum ArcaneError {
+    #[error("Arcane reported an operation failure in the progress stream")]
+    ProgressFailed,
+    #[error(
+        "Arcane progress stream ended without a completion marker; check activity before retrying"
+    )]
+    ProgressIncomplete,
     #[error("configuration error: {0}")]
     Config(&'static str),
     #[error("failed to build Arcane HTTP client")]
@@ -68,12 +75,14 @@ impl ArcaneClient {
         }
         let http = reqwest::ClientBuilder::new()
             .timeout(Duration::from_secs(30))
+            .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(ArcaneError::Build)?;
         Ok(Self {
             http,
             base_url: normalize_base_url(&cfg.api_url),
             api_key: cfg.api_key.clone(),
+            legacy_api: cfg.legacy_api,
             permits: Arc::new(Semaphore::new(MAX_CONCURRENT_UPSTREAM_REQUESTS)),
         })
     }
@@ -126,26 +135,45 @@ impl ArcaneClient {
             bytes.extend_from_slice(&chunk);
         }
         if !status.is_success() {
-            let message = serde_json::from_slice::<Value>(&bytes)
-                .ok()
-                .and_then(|value| {
-                    value
-                        .get("message")
-                        .and_then(Value::as_str)
-                        .or_else(|| value.get("error").and_then(Value::as_str))
-                        .map(str::to_owned)
-                })
-                .unwrap_or_else(|| String::from_utf8_lossy(&bytes).into_owned());
             return Err(ArcaneError::Http {
                 status,
-                message: redact(&message),
+                message:
+                    "Upstream request was unsuccessful; inspect Arcane's activity log for details."
+                        .into(),
             });
+        }
+        if response
+            .headers()
+            .get("content-type")
+            .and_then(|header| header.to_str().ok())
+            .is_some_and(|header| header.split(';').next() == Some("application/x-json-stream"))
+        {
+            return decode_progress(&bytes);
         }
         if bytes.iter().all(u8::is_ascii_whitespace) {
             return Ok(Value::Null);
         }
         serde_json::from_slice(&bytes).map_err(ArcaneError::Decode)
     }
+}
+
+fn decode_progress(bytes: &[u8]) -> Result<Value, ArcaneError> {
+    let mut events = Vec::new();
+    for event in serde_json::Deserializer::from_slice(bytes).into_iter::<Value>() {
+        let event = event.map_err(ArcaneError::Decode)?;
+        if event
+            .get("error")
+            .is_some_and(|e| e.as_str().is_some_and(|s| !s.is_empty()))
+            || event["success"] == false
+        {
+            return Err(ArcaneError::ProgressFailed);
+        }
+        events.push(event);
+    }
+    if !events.last().is_some_and(|e| e["done"] == true) {
+        return Err(ArcaneError::ProgressIncomplete);
+    }
+    Ok(Value::Array(events))
 }
 
 fn normalize_base_url(raw: &str) -> String {
@@ -158,9 +186,7 @@ fn normalize_base_url(raw: &str) -> String {
 }
 
 pub fn encode_path_segment(value: &str) -> String {
-    url::form_urlencoded::byte_serialize(value.as_bytes()).collect()
-}
-
-fn redact(message: &str) -> String {
-    message.replace("X-API-Key", "[redacted-header]")
+    url::form_urlencoded::byte_serialize(value.as_bytes())
+        .collect::<String>()
+        .replace('+', "%20")
 }

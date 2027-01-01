@@ -18,7 +18,7 @@ use rmcp::{
         GetPromptRequestParams, GetPromptResponse, Implementation, ListPromptsResult,
         ListResourcesResult, ListToolsResult, PaginatedRequestParams, ReadResourceRequestParams,
         ReadResourceResponse, ReadResourceResult, Resource, ResourceContents, ServerCapabilities,
-        ServerInfo, Tool,
+        ServerConfig, Tool,
     },
     service::{Peer, RequestContext},
 };
@@ -31,7 +31,11 @@ use crate::{
 
 use crate::server::{AppState, AuthPolicy};
 
-use super::{prompts, schemas::tool_definitions, tools::execute_tool};
+use super::{
+    prompts,
+    schemas::{normalize_tool_args, tool_definitions},
+    tools::execute_tool,
+};
 
 // ── server ────────────────────────────────────────────────────────────────────
 
@@ -68,18 +72,23 @@ impl ServerHandler for ArcaneRmcpServer {
     ) -> Result<CallToolResponse, ErrorData> {
         let tool_name = request.name.to_string();
 
+        let arguments = normalize_tool_args(
+            &tool_name,
+            request
+                .arguments
+                .map(Value::Object)
+                .unwrap_or_else(|| Value::Object(Map::new())),
+        )
+        .map_err(|error| ErrorData::invalid_params(error.to_string(), None))?;
+
         // Extract action before scope check so a missing action returns the
         // more useful "action is required" validation error, not DENY_SCOPE.
-        let action_opt: Option<String> = request
-            .arguments
-            .as_ref()
-            .and_then(|m| m.get("action"))
+        let action_opt: Option<String> = arguments
+            .get("action")
             .and_then(Value::as_str)
             .map(ToOwned::to_owned);
-        let subaction_opt: Option<String> = request
-            .arguments
-            .as_ref()
-            .and_then(|m| m.get("subaction"))
+        let subaction_opt: Option<String> = arguments
+            .get("subaction")
             .and_then(Value::as_str)
             .map(ToOwned::to_owned);
 
@@ -101,11 +110,6 @@ impl ServerHandler for ArcaneRmcpServer {
 
         let action: String = action_opt.unwrap_or_default();
 
-        let arguments = request
-            .arguments
-            .map(Value::Object)
-            .unwrap_or_else(|| Value::Object(Map::new()));
-
         // Clone the peer so we can pass it to the tool dispatcher.
         // The peer is needed for elicitation (asking the client for user input).
         let peer: Peer<RoleServer> = context.peer.clone();
@@ -113,7 +117,7 @@ impl ServerHandler for ArcaneRmcpServer {
         let started = Instant::now();
         tracing::info!(tool = %tool_name, action = %action, "MCP tool execution started");
 
-        match execute_tool(&self.state, &tool_name, arguments, &peer).await {
+        match execute_tool(&self.state, "arcane", arguments, &peer).await {
             Ok(result) => {
                 tracing::info!(
                     tool = %tool_name,
@@ -204,8 +208,8 @@ impl ServerHandler for ArcaneRmcpServer {
 
     // ── server info ───────────────────────────────────────────────────────────
 
-    fn get_info(&self) -> ServerInfo {
-        ServerInfo::new(
+    fn get_info(&self) -> ServerConfig {
+        ServerConfig::new(
             ServerCapabilities::builder()
                 .enable_tools()
                 .enable_resources()
@@ -226,7 +230,7 @@ const SCHEMA_RESOURCE_URI: &str = "rarcane://schema/mcp-tool";
 
 fn schema_resource() -> Resource {
     Resource::new(SCHEMA_RESOURCE_URI, "rarcane tool schema")
-        .with_description("JSON schema for the rarcane MCP tool and its action-based parameters")
+        .with_description("JSON schemas for the individual rarcane MCP operations")
         .with_mime_type("application/json")
 }
 

@@ -5,7 +5,7 @@ resolver = "3"
 [workspace.package]
 version = "0.4.4"
 edition = "2024"
-rust-version = "1.97.1"
+rust-version = "1.99.1"
 authors = ["dinglebear.ai <hello@dinglebear.ai>"]
 license = "AGPL-3.0-only"
 readme = "README.md"
@@ -15,11 +15,11 @@ repository = "https://github.com/dinglebear-ai/rarcane"
 [workspace.dependencies]
 anyhow = "1"
 axum = "0.8"
-chrono = "0.4"
+jiff = "1"
 dirs = "6"
 dotenvy = "0.15.7"
 reqwest = { version = "0.13", default-features = false, features = ["json", "query", "rustls"] }
-rmcp = { version = "=3.1.0", default-features = false }
+rmcp = { version = "=3.17.1", default-features = false }
 schemars = "=1.2.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -95,13 +95,13 @@ serde_json.workspace = true
 schemars.workspace = true
 
 # Time
-chrono.workspace = true
+jiff.workspace = true
 
 # Config
 toml.workspace = true
 
 # OAuth + JWT
-lab-auth = { git = "https://github.com/dinglebear-ai/labby.git", rev = "87cec3241f9baef22335de9cc8629ebbcd8ba047", package = "lab-auth" }
+lab-auth = { git = "https://github.com/dinglebear-ai/labby.git", rev = "226ca70da9a2a464b3c2ec092019c04d641b5e34", package = "labby-auth", features = ["http-axum"] }
 url.workspace = true
 
 # Logging

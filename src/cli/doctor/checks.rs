@@ -313,7 +313,20 @@ pub fn check_auth_config(config: &Config) -> DoctorCheck {
             "trusted gateway unscoped (RARCANE_NOAUTH=true — upstream handles auth and authz)",
         ),
         Ok(AuthPolicyKind::MountedOAuth) => {
-            DoctorCheck::pass("auth", "Auth mode", "OAuth (Google)")
+            if std::env::var("RARCANE_MCP_TOKEN_ENCRYPTION_KEY")
+                .ok()
+                .is_some_and(|value| {
+                    lab_auth::at_rest::TokenEncryptionKey::from_encoded(&value).is_ok()
+                })
+            {
+                DoctorCheck::pass("auth", "Auth mode", "OAuth (Google)")
+            } else {
+                DoctorCheck::fail(
+                    "auth",
+                    "Auth mode",
+                    "RARCANE_MCP_TOKEN_ENCRYPTION_KEY must be a valid persistent 32-byte secret for OAuth mode",
+                )
+            }
         }
         Ok(AuthPolicyKind::MountedBearer) => {
             DoctorCheck::pass("auth", "Auth mode", "bearer token (set)")

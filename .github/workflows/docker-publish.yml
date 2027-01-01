@@ -23,7 +23,7 @@ jobs:
       id-token: write
       attestations: write
       security-events: write
-    uses: dinglebear-ai/workflows/.github/workflows/hosted-container-release.yml@d7bbe71ddc1157e32ed0bebf928fc07438ba58b0
+    uses: dinglebear-ai/workflows/.github/workflows/hosted-container-release.yml@2b3ffb0e3d961eb38b4a4299afdeeebbdda56b93
     with:
       checkout-ref: ${{ github.event.release.tag_name }}
       image: ghcr.io/dinglebear-ai/rarcane

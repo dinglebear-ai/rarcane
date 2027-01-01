@@ -47,6 +47,10 @@ pub fn apply_plugin_options() {
     // CLAUDE_PLUGIN_OPTION_<OPT> -> <RARCANE_ENVVAR>
     let map = [
         ("CLAUDE_PLUGIN_OPTION_API_TOKEN", "RARCANE_MCP_TOKEN"),
+        (
+            "CLAUDE_PLUGIN_OPTION_TOKEN_ENCRYPTION_KEY",
+            "RARCANE_MCP_TOKEN_ENCRYPTION_KEY",
+        ),
         ("CLAUDE_PLUGIN_OPTION_RARCANE_API_URL", "RARCANE_API_URL"),
         ("CLAUDE_PLUGIN_OPTION_RARCANE_API_KEY", "RARCANE_API_KEY"),
         ("CLAUDE_PLUGIN_OPTION_AUTH_MODE", "RARCANE_MCP_AUTH_MODE"),
@@ -312,6 +316,17 @@ fn check_auth(config: &Config, report: &mut SetupReport) {
             "missing_oauth_client_secret",
             "RARCANE_MCP_GOOGLE_CLIENT_SECRET is required for OAuth mode",
         );
+        if !std::env::var("RARCANE_MCP_TOKEN_ENCRYPTION_KEY")
+            .ok()
+            .is_some_and(|value| {
+                lab_auth::at_rest::TokenEncryptionKey::from_encoded(&value).is_ok()
+            })
+        {
+            report.blocking_failures.push(SetupFailure {
+                code: "missing_or_invalid_oauth_encryption_key",
+                message: "RARCANE_MCP_TOKEN_ENCRYPTION_KEY must be a valid persistent 32-byte secret for OAuth mode".into(),
+            });
+        }
         require_oauth_field(
             report,
             &Some(config.mcp.auth.admin_email.clone()),
@@ -372,6 +387,12 @@ fn write_env(data_dir: &Path, config: &Config) -> Result<()> {
         }
         if let Some(v) = &config.mcp.auth.google_client_secret {
             lines.push(dotenv_assignment("RARCANE_MCP_GOOGLE_CLIENT_SECRET", v)?);
+        }
+        if let Ok(value) = std::env::var("RARCANE_MCP_TOKEN_ENCRYPTION_KEY") {
+            lines.push(dotenv_assignment(
+                "RARCANE_MCP_TOKEN_ENCRYPTION_KEY",
+                &value,
+            )?);
         }
         if !config.mcp.auth.admin_email.is_empty() {
             lines.push(dotenv_assignment(

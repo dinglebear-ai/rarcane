@@ -72,6 +72,12 @@ def extract_scope_for_actions() -> dict[str, str]:
 
 def action_description(action: str) -> str:
     descriptions = {
+        "job": "List jobs, schedules and runs.",
+        "activity": "Inspect agent activities.",
+        "event": "Read agent events or global event statistics.",
+        "backup": "Read agent backup history and storage statistics.",
+        "updater": "Check updater status, history and overview.",
+        "swarm": "Inspect swarm status, nodes, services, tasks and stacks.",
         "status": "Return local server status without contacting Arcane.",
         "help": "Return the in-tool action reference. Public; no scope required.",
         "elicit_name": "Ask the MCP client for a name and return a greeting.",
@@ -116,9 +122,9 @@ def render() -> str:
         "",
         "| Field | Value |",
         "|---|---|",
-        "| Tool name | `rarcane` |",
+        "| Tool names | `arcane_<domain>_<operation>` or standalone `arcane_<action>` |",
         "| Schema resource | `rarcane://schema/mcp-tool` |",
-        "| Dispatch parameter | `action` |",
+        "| Legacy compatibility | Explicit call to `arcane` with `action`/`subaction` |",
         "",
         "## Actions",
         "",
@@ -134,8 +140,8 @@ def render() -> str:
             "## Drift Rules",
             "",
             "- `ACTION_SPECS` in `src/actions.rs` is the canonical action and scope list.",
-            "- `src/mcp/schemas.rs` must derive its enum from `ACTION_SPECS`.",
-            "- The MCP tool schema must reject unknown top-level parameters and encode action-specific requirements that fit the single-tool dispatch model.",
+            "- `src/mcp/schemas.rs` must derive each named operation from `ACTION_SPECS`.",
+            "- Operation schemas reject unknown top-level parameters and encode operation-specific requirements.",
             "- `help` is intentionally public and must have no required scope.",
             "- `src/mcp/tools.rs`, `README.md`, and `plugins/rarcane/skills/rarcane/SKILL.md` must mention every action.",
             "- `src/mcp/rmcp_server.rs` owns stable resources and must keep `rarcane://schema/mcp-tool` wired to `tool_definitions()`.",
@@ -155,7 +161,7 @@ def render() -> str:
             "",
             "## Input Validation",
             "",
-            "- `action` is always required.",
+            "- Dedicated tools identify the canonical operation by name; explicit legacy dispatch requires `action`.",
             "- `elicit_name` and `scaffold_intent` collect their extra fields through MCP elicitation, not direct tool-call arguments.",
             "- Unknown top-level parameters are rejected by the schema.",
             "",
@@ -189,9 +195,9 @@ def check_scope(actions: list[str]) -> list[str]:
         if scopes.get(action) == "public":
             failures.append(f"action `{action}` must declare a required scope")
     schema_text = read(SCHEMAS_RS)
-    if "action_names()" not in schema_text:
-        failures.append("src/mcp/schemas.rs must derive action enum from action_names()")
-    if '"additionalProperties": false' not in schema_text:
+    if "ACTION_SPECS.iter()" not in schema_text and "ACTION_SPECS\n" not in schema_text:
+        failures.append("src/mcp/schemas.rs must derive operations from ACTION_SPECS")
+    if not re.search(r'"additionalProperties":\s*false', schema_text):
         failures.append("src/mcp/schemas.rs must reject unknown top-level properties")
     rmcp_server_text = read(RMCP_SERVER_RS)
     if "rarcane://schema/mcp-tool" not in rmcp_server_text or "tool_definitions()" not in rmcp_server_text:

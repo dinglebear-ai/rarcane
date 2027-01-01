@@ -15,6 +15,7 @@ CLAUDE_PLUGIN_JSON="${PLUGIN_ROOT}/.claude-plugin/plugin.json"
 CODEX_PLUGIN_JSON="${PLUGIN_ROOT}/.codex-plugin/plugin.json"
 GEMINI_EXTENSION_JSON="${PLUGIN_ROOT}/gemini-extension.json"
 MCP_JSON="${PLUGIN_ROOT}/.mcp.json"
+CODEX_MCP_JSON="${PLUGIN_ROOT}/mcp.codex.json"
 SKILLS_DIR="${PLUGIN_ROOT}/skills"
 
 check() {
@@ -57,7 +58,7 @@ check "Codex plugin manifest exists" "test -f '${CODEX_PLUGIN_JSON}'"
 check "Codex plugin manifest is valid JSON" "jq empty '${CODEX_PLUGIN_JSON}'"
 check "Codex plugin name is rarcane-mcp" "test \"\$(jq -er '.name' '${CODEX_PLUGIN_JSON}')\" = 'rarcane-mcp'"
 check "Codex plugin has no version field" "test \"\$(jq -er 'has(\"version\")' '${CODEX_PLUGIN_JSON}')\" = 'false'"
-check "Codex plugin keeps MCP config external" "jq -er 'has(\"mcpServers\") | not' '${CODEX_PLUGIN_JSON}'"
+check "Codex plugin points to shared MCP config" "jq -er '.mcpServers == \"./mcp.codex.json\"' '${CODEX_PLUGIN_JSON}'"
 check "Codex plugin points to skills directory" "test \"\$(jq -er '.skills' '${CODEX_PLUGIN_JSON}')\" = './skills/'"
 
 check "Gemini extension manifest exists" "test -f '${GEMINI_EXTENSION_JSON}'"
@@ -73,7 +74,10 @@ check "Gemini Authorization header uses api_token" "jq -er '.mcpServers.rarcane.
 check "MCP config exists" "test -f '${MCP_JSON}'"
 check "MCP config is valid JSON" "jq empty '${MCP_JSON}'"
 check "MCP server is named rarcane" "jq -er '.mcpServers.rarcane' '${MCP_JSON}'"
-check "MCP transport uses the published npm stdio launcher" "jq -er '.mcpServers.rarcane.command == \"npx\" and .mcpServers.rarcane.args == [\"-y\", \"@dinglebear/rarcane\", \"mcp\"]' '${MCP_JSON}'"
+check "MCP transport uses installed stdio binary" "jq -er '.mcpServers.rarcane.command == \"rarcane\" and .mcpServers.rarcane.type == \"stdio\" and .mcpServers.rarcane.args == [\"mcp\"]' '${MCP_JSON}'"
+
+check "Claude MCP maps upstream user settings" "jq -er '.mcpServers.rarcane.env.RARCANE_API_URL == \"\${user_config.rarcane_api_url}\" and .mcpServers.rarcane.env.RARCANE_API_KEY == \"\${user_config.rarcane_api_key}\"' '${MCP_JSON}'"
+check "Codex MCP config exists and uses the installed binary" "jq -er '.mcpServers.rarcane.command == \"rarcane\" and .mcpServers.rarcane.type == \"stdio\" and .mcpServers.rarcane.args == [\"mcp\"] and (.mcpServers.rarcane | has(\"env\") | not)' '${CODEX_MCP_JSON}'"
 
 check "Gemini extension declares no hooks" "jq -er 'has(\"hooks\") | not' '${GEMINI_EXTENSION_JSON}'"
 check "plugin ships no hooks directory" "test ! -e '${PLUGIN_ROOT}/hooks'"

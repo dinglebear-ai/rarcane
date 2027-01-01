@@ -1,8 +1,10 @@
 {
   "mcpServers": {
     "rarcane": {
-      "command": "npx",
-      "args": ["-y", "@dinglebear/rarcane", "mcp"],
+      "command": "rarcane",
+      "args": [
+        "mcp"
+      ],
       "env": {
         "RARCANE_API_URL": "${user_config.rarcane_api_url}",
         "RARCANE_API_KEY": "${user_config.rarcane_api_key}",
@@ -12,8 +14,10 @@
         "RARCANE_MCP_PUBLIC_URL": "${user_config.public_url}",
         "RARCANE_MCP_GOOGLE_CLIENT_ID": "${user_config.google_client_id}",
         "RARCANE_MCP_GOOGLE_CLIENT_SECRET": "${user_config.google_client_secret}",
-        "RARCANE_MCP_AUTH_ADMIN_EMAIL": "${user_config.auth_admin_email}"
-      }
+        "RARCANE_MCP_AUTH_ADMIN_EMAIL": "${user_config.auth_admin_email}",
+        "RARCANE_MCP_TOKEN_ENCRYPTION_KEY": "${user_config.token_encryption_key}"
+      },
+      "type": "stdio"
     }
   }
 }

@@ -19,9 +19,9 @@ python3 scripts/check-schema-docs.py --check
 
 | Field | Value |
 |---|---|
-| Tool name | `rarcane` |
+| Tool names | `arcane_<domain>_<operation>` or standalone `arcane_<action>` |
 | Schema resource | `rarcane://schema/mcp-tool` |
-| Dispatch parameter | `action` |
+| Legacy compatibility | Explicit call to `arcane` with `action`/`subaction` |
 
 ## Actions
 
@@ -42,12 +42,18 @@ python3 scripts/check-schema-docs.py --check
 | `vulnerability` | `rarcane:read` / `rarcane:write` | Inspect, ignore, and unignore vulnerability findings. |
 | `registry` | `rarcane:read` / `rarcane:write` | List, inspect, test, create, update, and delete registries. |
 | `gitops` | `rarcane:read` / `rarcane:write` | List, inspect, browse, sync, create, update, and delete GitOps entries. |
+| `job` | `rarcane:read` | List jobs, schedules and runs. |
+| `activity` | `rarcane:read` | Inspect agent activities. |
+| `event` | `rarcane:read` | Read agent events or global event statistics. |
+| `backup` | `rarcane:read` | Read agent backup history and storage statistics. |
+| `updater` | `rarcane:read` | Check updater status, history and overview. |
+| `swarm` | `rarcane:read` | Inspect swarm status, nodes, services, tasks and stacks. |
 
 ## Drift Rules
 
 - `ACTION_SPECS` in `src/actions.rs` is the canonical action and scope list.
-- `src/mcp/schemas.rs` must derive its enum from `ACTION_SPECS`.
-- The MCP tool schema must reject unknown top-level parameters and encode action-specific requirements that fit the single-tool dispatch model.
+- `src/mcp/schemas.rs` must derive each named operation from `ACTION_SPECS`.
+- Operation schemas reject unknown top-level parameters and encode operation-specific requirements.
 - `help` is intentionally public and must have no required scope.
 - `src/mcp/tools.rs`, `README.md`, and `plugins/rarcane/skills/rarcane/SKILL.md` must mention every action.
 - `src/mcp/rmcp_server.rs` owns stable resources and must keep `rarcane://schema/mcp-tool` wired to `tool_definitions()`.
@@ -67,6 +73,6 @@ python3 scripts/check-schema-docs.py --check
 
 ## Input Validation
 
-- `action` is always required.
+- Dedicated tools identify the canonical operation by name; explicit legacy dispatch requires `action`.
 - `elicit_name` and `scaffold_intent` collect their extra fields through MCP elicitation, not direct tool-call arguments.
 - Unknown top-level parameters are rejected by the schema.

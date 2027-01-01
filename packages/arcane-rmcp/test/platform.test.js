@@ -20,10 +20,12 @@ test("maps supported platforms to release assets", () => {
     asset: "rarcane-windows-x86_64.tar.gz",
     binary: "rarcane.exe",
   });
+  assert.deepEqual(targetFor("darwin", "arm64"), { asset: "rarcane-macos-arm64.tar.gz", binary: "rarcane" });
 });
 
 test("rejects unsupported platforms", () => {
   assert.throws(() => targetFor("linux", "ppc64"), /Unsupported platform/);
+  assert.throws(() => targetFor("darwin", "x64"), /Unsupported platform/);
 });
 
 test("uses the package version as the binary tag by default", () => {
