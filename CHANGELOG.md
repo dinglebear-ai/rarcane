@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Add a logo, a README banner and an icon for every kind of tool. MCP apps now show them for the server and its tools.
 - Advertise 144 individual operation schemas, retaining explicit legacy MCP dispatch.
 - Refresh compatible dependencies including RMCP 3.17.1 and Rust 1.99.1.
 - Align the authorization library with the fleet; OAuth now requires a persistent token-encryption key.
