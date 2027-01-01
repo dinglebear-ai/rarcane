@@ -9,6 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
                Format: ## [X.Y.Z] — YYYY-MM-DD
                Use Added / Changed / Deprecated / Removed / Fixed / Security headers. -->
 
+## [0.5.0](https://github.com/dinglebear-ai/rarcane/compare/v0.4.4...v0.5.0) (2027-01-01)
+
+
+### Added
+
+* Arcane 3.6 operation coverage and native Apple Silicon releases ([#59](https://github.com/dinglebear-ai/rarcane/issues/59)) ([d733cd8](https://github.com/dinglebear-ai/rarcane/commit/d733cd840aefc01a49aaa2b14b7b157abb5bc01a))
+* **release:** publish canonical MCP Registry metadata ([#43](https://github.com/dinglebear-ai/rarcane/issues/43)) ([6110632](https://github.com/dinglebear-ai/rarcane/commit/61106320ae9f559a3afde56e42fe77175aca09a3))
+
+
+### Fixed
+
+* build native Windows and verify native Mac releases ([#61](https://github.com/dinglebear-ai/rarcane/issues/61)) ([7646389](https://github.com/dinglebear-ai/rarcane/commit/76463893aa9e7ec92fa1f47fbe3789996dce0a76))
+* **ci:** preserve existing Kache config ([#42](https://github.com/dinglebear-ai/rarcane/issues/42)) ([09aa792](https://github.com/dinglebear-ai/rarcane/commit/09aa79287d3f14aec7891e7a28c826cdb9a05855))
+* **compose:** bind MCP to trusted interfaces ([#45](https://github.com/dinglebear-ai/rarcane/issues/45)) ([e9a10d3](https://github.com/dinglebear-ai/rarcane/commit/e9a10d339d3d46cf755091cb4eaf8fb6abfb559a))
+* **mcp:** use DNS-only Registry publisher ([#44](https://github.com/dinglebear-ai/rarcane/issues/44)) ([db009ab](https://github.com/dinglebear-ai/rarcane/commit/db009ab37c90da71b6a93bfa5751d0e3c793eb66))
+* **plugin:** align manifest repository URLs and contract test with the real repo name ([3b1a004](https://github.com/dinglebear-ai/rarcane/commit/3b1a0043a84dcca51a4ab7745999ad3af1c71dd6))
+* **plugin:** stop the monitor command referencing ${user_config.*} ([a4bfa41](https://github.com/dinglebear-ai/rarcane/commit/a4bfa41122cab5241c6085ab26f55943a278c508))
+* publish npm launcher as @dinglebear/rarcane ([ad4a6f6](https://github.com/dinglebear-ai/rarcane/commit/ad4a6f65a10ba0ad9da68d442211030ad30779b0))
+
 ## [Unreleased]
 
 ### Added
