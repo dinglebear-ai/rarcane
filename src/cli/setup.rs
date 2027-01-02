@@ -378,9 +378,13 @@ fn env_settings(config: &Config) -> Vec<(String, String)> {
     };
 
     add("RARCANE_MCP_TOKEN", mcp.api_token.as_deref());
-    if mcp.auth.mode == AuthMode::OAuth {
+    let oauth = mcp.auth.mode == AuthMode::OAuth;
+    add(
+        "RARCANE_MCP_AUTH_MODE",
+        Some(if oauth { "oauth" } else { "bearer" }),
+    );
+    if oauth {
         let encryption_key = std::env::var("RARCANE_MCP_TOKEN_ENCRYPTION_KEY").ok();
-        add("RARCANE_MCP_AUTH_MODE", Some("oauth"));
         add("RARCANE_MCP_PUBLIC_URL", mcp.auth.public_url.as_deref());
         add(
             "RARCANE_MCP_GOOGLE_CLIENT_ID",
