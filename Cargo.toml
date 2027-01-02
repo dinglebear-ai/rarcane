@@ -74,7 +74,14 @@ path = "src/main.rs"
 
 [dependencies]
 # Async runtime
-tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "signal", "sync", "time"] }
+tokio = { workspace = true, features = [
+  "macros",
+  "rt-multi-thread",
+  "net",
+  "signal",
+  "sync",
+  "time",
+] }
 
 # HTTP / MCP transport
 axum.workspace = true
@@ -101,7 +108,9 @@ jiff.workspace = true
 toml.workspace = true
 
 # OAuth + JWT
-lab-auth = { git = "https://github.com/dinglebear-ai/labby.git", rev = "226ca70da9a2a464b3c2ec092019c04d641b5e34", package = "labby-auth", features = ["http-axum"] }
+lab-auth = { git = "https://github.com/dinglebear-ai/labby.git", rev = "226ca70da9a2a464b3c2ec092019c04d641b5e34", package = "labby-auth", features = [
+  "http-axum",
+] }
 url.workspace = true
 
 # Logging
@@ -128,10 +137,7 @@ test-support = []
 rarcane = { path = ".", features = ["test-support"] }
 tempfile.workspace = true
 tower = { workspace = true, features = ["util"] }
-rmcp = { workspace = true, features = [
-  "client",
-  "transport-child-process",
-] }
+rmcp = { workspace = true, features = ["client", "transport-child-process"] }
 
 [lints]
 workspace = true

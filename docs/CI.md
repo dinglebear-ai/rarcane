@@ -24,9 +24,8 @@ The files are in `.github/workflows/`. Most are short, and use the shared ones i
 
 | File | When | What it does |
 |---|---|---|
-| `ci.yml` | Pull requests, and `main` | Format, Clippy, tests, TOML, the rules for the code, the plugin, known security problems, the npm package |
+| `ci.yml` | Pull requests, and `main` | Format, Clippy and tests with Rust 1.99.1, the oldest version that must work. Also TOML, the rules for the code, the plugin, known security problems and the npm package |
 | `repository-contract.yml` | Pull requests, and `main` | Checks that names, versions and descriptions agree in every file |
-| `msrv.yml` | Pull requests, and `main` | Builds with Rust 1.99.1, the oldest version that must work |
 | `codeql.yml` | `main`, and every Wednesday | Looks for security problems |
 | `dependabot-auto-merge.yml` | Pull requests of Dependabot | Merges small updates once the checks are green |
 | `release-please.yml` | After `ci.yml` on `main` | Keeps a release pull request ready, and starts a release once it is merged |
