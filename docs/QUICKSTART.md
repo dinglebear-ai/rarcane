@@ -8,6 +8,9 @@ updated: "2027-01-02"
 
 You need a running Arcane and Node.js.
 
+This page is about version 0.5.0. Until it is out, `npx` gives you 0.4.4, which has fewer tools.
+[The README](../README.md#install-it) says how to get 0.5.0 today.
+
 ## 1. Tell rarcane where Arcane is
 
 Create an API key in Arcane's settings. Whoever has it can do what you can do in Arcane.

@@ -49,10 +49,15 @@ Pick one way. If you have Node.js, `npx` is the quickest: it downloads rarcane a
 | From source | `cargo build --release` | Working on the code |
 | Claude Code plugin | `claude --plugin-dir ./plugins/rarcane` | Trying the plugin from a copy of this repo. See [Use the plugin](#use-the-plugin) |
 
-The ready-made downloads work on Linux (x64), Windows (x64) and Macs with Apple Silicon.
+> **Version 0.5.0 isn't out yet.** This README describes it. For now, npx and the install
+> script give you 0.4.4. That version has one tool, `arcane`, instead of 144, and doesn't run
+> on Macs. To get everything below today, [build it from source](#build-it-from-source).
+
+From 0.5.0 on, the ready-made downloads work on Linux (x64), Windows (x64) and Macs with Apple
+Silicon.
 
 The install script puts `rarcane` in `~/.local/bin`. Set `INSTALL_DIR` to use another
-folder, and `ARCANE_RMCP_VERSION` to pick a release, such as `v0.5.0`. On Windows it needs
+folder, and `ARCANE_RMCP_VERSION` to pick a release, such as `v0.4.4`. On Windows it needs
 a Unix shell such as Git Bash. Both the script and npx compare the download with its
 checksum.
 
