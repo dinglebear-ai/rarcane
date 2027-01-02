@@ -3,7 +3,7 @@
   "name": "ai.dinglebear/rarcane",
   "title": "Arcane RMCP",
   "description": "Lets your AI app manage your Docker containers and Compose projects through Arcane.",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "websiteUrl": "https://rarcane.dinglebear.ai",
   "repository": {
     "url": "https://github.com/dinglebear-ai/rarcane",
@@ -31,7 +31,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@dinglebear/rarcane",
-      "version": "0.5.0",
+      "version": "0.6.0",
       "runtimeHint": "npx",
       "packageArguments": [
         {
@@ -104,11 +104,11 @@
       "namespace": "ai.dinglebear",
       "dnsDomain": "dinglebear.ai",
       "distribution": {
-        "npm": "@dinglebear/rarcane@0.5.0",
+        "npm": "@dinglebear/rarcane@0.6.0",
         "nodePackage": "@dinglebear/rarcane"
       },
       "buildInfo": {
-        "version": "0.5.0",
+        "version": "0.6.0",
         "repository": "https://github.com/dinglebear-ai/rarcane"
       }
     }
