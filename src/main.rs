@@ -172,6 +172,25 @@ async fn build_auth_policy(config: &Config) -> Result<AuthPolicy> {
         AuthPolicyKind::TrustedGatewayUnscoped => Ok(AuthPolicy::TrustedGatewayUnscoped),
         AuthPolicyKind::MountedBearer => Ok(AuthPolicy::Mounted { auth_state: None }),
         AuthPolicyKind::MountedOAuth => {
+            if let Some(message) = rarcane::oauth::unused_settings(&config.mcp.auth) {
+                tracing::warn!("{message}");
+            }
+            let data_dir = rarcane::config::default_data_dir()?;
+            let old_dir = rarcane::oauth::old_sign_in_dir();
+            let vars = rarcane::oauth::auth_source_vars(
+                &config.mcp.auth,
+                &data_dir,
+                old_dir.as_deref(),
+                std::env::vars(),
+            );
+            if let Some(notice) = rarcane::oauth::old_files_notice(
+                &config.mcp.auth,
+                &data_dir,
+                old_dir.as_deref(),
+                &vars,
+            ) {
+                tracing::warn!("{notice}");
+            }
             let auth_cfg = lab_auth::config::AuthConfigBuilder::new()
                 .env_prefix("RARCANE_MCP")
                 .session_cookie_name("example_mcp_session")
@@ -182,7 +201,7 @@ async fn build_auth_policy(config: &Config) -> Result<AuthPolicy> {
                 .default_scope("rarcane:read")
                 .resource_path("/mcp")
                 .enable_dynamic_registration(true)
-                .build_from_sources(std::env::vars())
+                .build_from_sources(vars)
                 .map_err(|e| anyhow::anyhow!("OAuth config error: {e}"))?;
             let auth_state = lab_auth::state::AuthState::new(auth_cfg)
                 .await

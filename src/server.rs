@@ -115,9 +115,7 @@ pub fn resolve_auth_policy_kind(config: &Config, trusted_gateway: bool) -> Resul
              2. Set a bearer token:  RARCANE_MCP_TOKEN=$(openssl rand -hex 32)\n\
              3. Enable OAuth:        RARCANE_MCP_AUTH_MODE=oauth (+ OAuth credentials)\n\
              4. Local no-auth dev:   RARCANE_MCP_HOST=127.0.0.1 RARCANE_MCP_NO_AUTH=true\n\
-             5. Upstream gateway:    RARCANE_NOAUTH=true  (if a proxy handles auth)\n\
-             \n\
-             TEMPLATE: Replace RARCANE_ prefix with your service's prefix throughout.",
+             5. Upstream gateway:    RARCANE_NOAUTH=true  (if a proxy handles auth)",
             config.mcp.host
         );
     }

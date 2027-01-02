@@ -16,7 +16,7 @@ Small programs that help with this repo. Run them from the main folder. Where th
 | `check-file-size.sh` | `just file-size-check` | Checks that code files don't grow too long |
 | `check-blob-size.py` | `just blob-size-check` | Stops very large files. `blob-size-allowlist.txt` lists the allowed ones |
 | `asciicheck.py`, `run-ascii-check.sh` | `just ascii-check` | Finds odd characters, such as curly quotes. `just ascii-fix` replaces them |
-| `block-env-commits.sh` | | Stops a commit that has an `.env` file |
+| `block-env-commits.sh` | | Stops a commit that has an `.env` file. Only `.env.example` may pass |
 | `test-template-features.sh` | `just template-features` | Tries several of these checks, to see that they work |
 | `check-dependency-updates.sh` | `just deps-check` | Lists libraries with newer versions. Changes nothing |
 | `check-plugin-hook-contract.py` | | Compares `setup plugin-hook` across the Dinglebear servers, if you have them side by side |

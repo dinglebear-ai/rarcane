@@ -43,6 +43,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `docker-compose.prod.yml` opens the port for your own computer, or at `RARCANE_MCP_BIND_ADDRESS`. It used two addresses that Docker refuses on any other computer.
+- `docker-compose.yml` starts again.
+- `setup repair` changes only its own settings in `.env`. It used to drop every other line, such as `RARCANE_MCP_ALLOWED_HOSTS`.
+- `setup check` no longer asks for a password when only your own computer can reach rarcane.
+- `doctor` no longer fails because `rarcane` isn't in PATH. It isn't needed there with npx or Docker.
+- Sign-in with Google reads its settings from `config.toml` too, and a container reads `/data/config.toml`.
+- New sign-ins are kept in `~/.rarcane`. Files that an older version left in `~/.labby` stay in use.
 - Keep Cargo Deny on the Rust toolchain baked into its isolated action image so offline runner jobs do not attempt a network install.
 
 ### Changed

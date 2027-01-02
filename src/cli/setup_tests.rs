@@ -1,6 +1,6 @@
 use std::sync::Mutex;
 
-use super::{SetupCommand, SetupReport, unique_env_temp_path};
+use super::{SetupCommand, SetupReport};
 use crate::config::{ArcaneConfig, Config, McpConfig};
 
 static ENV_LOCK: Mutex<()> = Mutex::new(());
@@ -169,21 +169,42 @@ fn setup_repair_creates_env_file() {
 #[test]
 fn dotenv_values_quote_special_characters_and_escape_quotes() {
     assert_eq!(
-        super::dotenv_assignment("RARCANE_API_KEY", "secret # \"quoted\"").unwrap(),
+        super::env_file::dotenv_assignment("RARCANE_API_KEY", "secret # \"quoted\"").unwrap(),
         "RARCANE_API_KEY=\"secret # \\\"quoted\\\"\""
     );
 }
 
 #[test]
 fn dotenv_values_reject_newlines() {
-    let error = super::dotenv_assignment("RARCANE_API_KEY", "line\nbreak").unwrap_err();
+    let error = super::env_file::dotenv_assignment("RARCANE_API_KEY", "line\nbreak").unwrap_err();
     assert!(error.to_string().contains("newlines"));
 }
 
 #[test]
-fn repair_temp_paths_are_unique() {
+fn setup_repair_keeps_lines_it_does_not_manage() {
     let dir = tempfile::tempdir().unwrap();
-    let first = unique_env_temp_path(dir.path());
-    let second = unique_env_temp_path(dir.path());
-    assert_ne!(first, second);
+    let env_path = dir.path().join(".env");
+    let before = "# my notes\nRARCANE_MCP_ALLOWED_HOSTS=nas\nRARCANE_LEGACY_API=true\n";
+    std::fs::write(&env_path, before).unwrap();
+
+    with_plugin_data(dir.path(), || super::setup_repair(&valid_config()).unwrap());
+
+    let after = std::fs::read_to_string(&env_path).unwrap();
+    assert!(after.starts_with(before), "{after}");
+    assert!(after.contains("RARCANE_MCP_PORT="));
+}
+
+#[test]
+fn setup_check_asks_for_a_password_only_on_a_network() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut config = valid_config();
+    config.mcp.no_auth = false;
+    config.mcp.api_token = None;
+    config.mcp.host = "127.0.0.1".into();
+    let report = with_plugin_data(dir.path(), || super::setup_check(&config, true));
+    assert!(report.blocking_failures.is_empty());
+
+    config.mcp.host = "0.0.0.0".into();
+    let report = with_plugin_data(dir.path(), || super::setup_check(&config, true));
+    assert_eq!(report.blocking_failures[0].code, "invalid_auth_policy");
 }

@@ -2,8 +2,9 @@
 # =============================================================================
 # test-mcp.sh — Integration smoke-test for the rarcane (Arcane) MCP server
 #
-# rarcane wraps the Arcane Docker-management API and exposes ONE MCP tool named
-# `arcane`, dispatched by `action` (+ optional `subaction`/`envId`/`id`/`params`).
+# rarcane wraps the Arcane Docker-management API and exposes one
+# `arcane_` tool for each action. The older single tool `arcane` still answers, and the
+# checks below use it with `action` (+ optional `subaction`/`envId`/`id`/`params`).
 #
 # PHILOSOPHY — what makes a good integration test:
 #   A test that only checks "did it return JSON?" is NOT a good test.
@@ -20,17 +21,17 @@
 #                        upstream="arcane" (handled locally before any HTTP call)
 #     help()           → response MUST have tool="arcane" and list known actions
 #                        (e.g. "container") in its action summary
-#     schema resource  → MUST be valid JSON schema with name="arcane" and inputSchema
+#     schema resource  → MUST list the arcane_ tools, each with an inputSchema
 #
 #   NOTE: read-only data actions such as `environment` subaction=list hit a real
 #   Arcane backend (GET /environments) and will fail without a configured Arcane
 #   environment, so they are intentionally NOT asserted here. Add them only as
 #   tolerant/skipped cases when a live backend is available.
 #
-# Server is assumed to be running as HTTP on localhost:40060 (the `just dev` port).
+# Server is assumed to be running as HTTP on localhost:40110 (the `just dev` port).
 # Credentials are sourced from ~/.rarcane/.env OR environment variables:
 #   RARCANE_MCP_HOST  (default: localhost)
-#   RARCANE_MCP_PORT  (default: 40060)
+#   RARCANE_MCP_PORT  (default: 40110)
 #   RARCANE_MCP_TOKEN (optional; omit for no-auth dev mode)
 #
 # Usage:
@@ -126,7 +127,7 @@ load_env() {
   local host="${RARCANE_MCP_HOST:-localhost}"
   # Remap bind address 0.0.0.0 → localhost for outbound connections
   [[ "${host}" == "0.0.0.0" ]] && host="localhost"
-  local port="${RARCANE_MCP_PORT:-40060}"
+  local port="${RARCANE_MCP_PORT:-40110}"
   MCP_URL="http://${host}:${port}/mcp"
 
   local token="${RARCANE_MCP_TOKEN:-}"
@@ -556,7 +557,7 @@ suite_core() {
 
 # ── suite_schema_resource ──────────────────────────────────────────────────────
 # The schema resource is exposed by the rarcane server at the (server-scoped)
-# URI rarcane://schema/mcp-tool. The tool it describes is named `arcane`.
+# URI rarcane://schema/mcp-tool. It describes every `arcane_` tool.
 suite_schema_resource() {
   printf '\n%b== schema resource ==%b\n' "${C_BOLD}" "${C_RESET}" | tee -a "${LOG_FILE}"
 
@@ -586,7 +587,7 @@ try:
     outer = json.load(sys.stdin)
     # mcporter resource commands may return the resource JSON directly, while
     # JSON-RPC resources/read returns result.contents[0].text.
-    if isinstance(outer, dict) and 'name' in outer and 'inputSchema' in outer:
+    if isinstance(outer, list) or (isinstance(outer, dict) and 'name' in outer and 'inputSchema' in outer):
         schema = outer
     else:
         contents = outer.get('result', {}).get('contents', []) if isinstance(outer, dict) else []
@@ -600,28 +601,24 @@ try:
                 sys.exit(0)
             schema = json.loads(text)
 
-    if isinstance(schema, list):
-        schema = schema[0] if schema else {}
-
-    # The registered tool name must be 'arcane' (see src/mcp/schemas.rs).
-    name = schema.get('name', '')
-    if name != 'arcane':
-        print('name mismatch: expected \"arcane\", got \"' + name + '\"')
+    # One entry for each tool (see src/mcp/schemas.rs).
+    if not isinstance(schema, list) or not schema:
+        print('expected a list of tools')
         sys.exit(0)
 
-    if 'inputSchema' not in schema:
-        print('missing inputSchema in tool schema')
+    names = [tool.get('name', '') for tool in schema]
+    if 'arcane_status' not in names:
+        print('arcane_status is missing from the list of tools')
         sys.exit(0)
 
-    input_schema = schema['inputSchema']
-    if input_schema.get('type') != 'object':
-        print('inputSchema.type should be object, got: ' + str(input_schema.get('type')))
-        sys.exit(0)
-
-    props = input_schema.get('properties', {})
-    if 'action' not in props:
-        print('inputSchema.properties should include \"action\"')
-        sys.exit(0)
+    for tool in schema:
+        name = tool.get('name', '')
+        if not name.startswith('arcane_'):
+            print('tool name should start with arcane_, got: ' + name)
+            sys.exit(0)
+        if tool.get('inputSchema', {}).get('type') != 'object':
+            print('inputSchema.type should be object in ' + name)
+            sys.exit(0)
 
     print('ok')
 except Exception as e:
@@ -630,9 +627,9 @@ except Exception as e:
   )" || schema_check="parse_error"
 
   if [[ "${schema_check}" == "ok" ]]; then
-    _pass "schema resource: valid JSON schema with name=arcane and inputSchema" "${elapsed_ms}"
+    _pass "schema resource: every tool is an arcane_ tool with an inputSchema" "${elapsed_ms}"
   else
-    _fail "schema resource: valid JSON schema with name=arcane and inputSchema" \
+    _fail "schema resource: every tool is an arcane_ tool with an inputSchema" \
       "${elapsed_ms}" "${schema_check}"
   fi
 }
@@ -723,7 +720,7 @@ main() {
     log_error ""
     log_error "To diagnose:"
     log_error "  just dev                            # start in no-auth dev mode"
-    log_error "  curl http://localhost:40060/health   # check health endpoint"
+    log_error "  curl http://localhost:40110/health   # check health endpoint"
     log_error "  docker ps | grep rarcane-mcp        # check Docker container"
     exit 2
   }

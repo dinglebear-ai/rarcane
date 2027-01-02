@@ -13,11 +13,10 @@
 name: rarcane
 
 services:
-  # TEMPLATE: Replace "arcane-rmcp" with your service name throughout this file.
   rarcane:
     extends:
       file: docker-compose.prod.yml
-      service: arcane-rmcp
+      service: rarcane
     image: rarcane:dev
     pull_policy: build
     build:

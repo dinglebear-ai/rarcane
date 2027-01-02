@@ -283,10 +283,10 @@ fn setup_repair_creates_env_file_without_upstream_contact() {
 }
 
 #[test]
-fn setup_repair_replaces_existing_env_file_with_private_mode() {
+fn setup_repair_updates_an_existing_env_file_and_makes_it_private() {
     let dir = tempdir().unwrap();
     let env_path = dir.path().join(".env");
-    fs::write(&env_path, "OLD_VALUE=1\n").unwrap();
+    fs::write(&env_path, "# my notes\nRARCANE_MCP_ALLOWED_HOSTS=nas\n").unwrap();
     #[cfg(unix)]
     fs::set_permissions(&env_path, fs::Permissions::from_mode(0o644)).unwrap();
 
@@ -300,7 +300,7 @@ fn setup_repair_replaces_existing_env_file_with_private_mode() {
     );
 
     let env_file = fs::read_to_string(&env_path).unwrap();
-    assert!(!env_file.contains("OLD_VALUE"));
+    assert!(env_file.starts_with("# my notes\nRARCANE_MCP_ALLOWED_HOSTS=nas\n"));
     assert!(env_file.contains("RARCANE_API_URL=https://api.rarcane.test"));
     assert_env_file_mode(&env_path);
 }

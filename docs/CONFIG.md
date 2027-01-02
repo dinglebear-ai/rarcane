@@ -9,13 +9,12 @@ updated: "2027-01-02"
 rarcane looks in these places. What comes later wins:
 
 1. The defaults below.
-2. `~/.rarcane/config.toml`. Without that file, `config.toml` in the folder you start
-   rarcane from.
+2. `~/.rarcane/config.toml`, or `/data/config.toml` in a container. Without that file,
+   `config.toml` in the folder you start rarcane from.
 3. `~/.rarcane/.env`, or `/data/.env` in a container.
 4. Environment variables.
 
-rarcane won't start if the `.env` file is a symlink. In a container, use environment
-variables or the `.env` file: it doesn't look for `/data/config.toml`.
+rarcane won't start if the `.env` file is a symlink.
 
 Keep keys and passwords in the `.env` file, and the rest in either.
 
@@ -56,21 +55,22 @@ file.
 
 | Environment variable | In `config.toml` under `[mcp.auth]` | Default |
 |---|---|---|
-| `RARCANE_MCP_AUTH_MODE` | none | `bearer`. `oauth` turns on sign-in |
-| `RARCANE_MCP_PUBLIC_URL` | none | empty |
-| `RARCANE_MCP_GOOGLE_CLIENT_ID` | none | empty |
-| `RARCANE_MCP_GOOGLE_CLIENT_SECRET` | none | empty |
-| `RARCANE_MCP_AUTH_ADMIN_EMAIL` | none | empty |
+| `RARCANE_MCP_AUTH_MODE` | `mode` | `bearer`. `oauth` turns on sign-in |
+| `RARCANE_MCP_PUBLIC_URL` | `public_url` | empty |
+| `RARCANE_MCP_GOOGLE_CLIENT_ID` | `google_client_id` | empty |
+| `RARCANE_MCP_GOOGLE_CLIENT_SECRET` | `google_client_secret` | empty |
+| `RARCANE_MCP_AUTH_ADMIN_EMAIL` | `admin_email` | empty |
 | `RARCANE_MCP_TOKEN_ENCRYPTION_KEY` | none | empty. Sign-in doesn't start without it |
-| `RARCANE_MCP_AUTH_SQLITE_PATH` | none | `~/.labby/auth.db` |
-| `RARCANE_MCP_AUTH_KEY_PATH` | none | `~/.labby/auth-jwt.pem` |
+| `RARCANE_MCP_AUTH_SQLITE_PATH` | `sqlite_path` | `auth.db` in the settings folder |
+| `RARCANE_MCP_AUTH_KEY_PATH` | `key_path` | `auth-jwt.pem` in the settings folder |
 | none | `disable_static_token_with_oauth` | `false`: `RARCANE_MCP_TOKEN` keeps working next to sign-in |
 
-`config.toml` also accepts `mode`, `public_url`, `google_client_id`, `google_client_secret`,
-`admin_email`, `allowed_emails`, `sqlite_path`, `key_path`, `access_token_ttl_secs`,
-`refresh_token_ttl_secs`, `auth_code_ttl_secs`, `register_rpm`, `authorize_rpm` and
-`allowed_client_redirect_uris`. Sign-in itself doesn't read them at the moment, so use the
-environment variables. [Sign-in with Google](AUTH.md) explains the rest.
+Versions up to 0.5.0 keep sign-ins in `~/.labby`. Files that are already there stay in use,
+until you set both paths.
+
+`config.toml` also has `access_token_ttl_secs`, `refresh_token_ttl_secs`,
+`auth_code_ttl_secs`, `register_rpm`, `authorize_rpm` and `allowed_client_redirect_uris`. It
+accepts `allowed_emails` too, but that does nothing. [Sign-in with Google](AUTH.md) explains the rest.
 
 ## Docker
 
@@ -78,6 +78,7 @@ environment variables. [Sign-in with Google](AUTH.md) explains the rest.
 
 | Setting | Default | What it is |
 |---|---|---|
+| `RARCANE_MCP_BIND_ADDRESS` | `127.0.0.1` | The address where the container opens its port. The default is this computer only |
 | `RARCANE_MCP_HOST_PORT` | `40110` | The port on your computer |
 | `DOCKER_NETWORK` | `mcp` | The Docker network it joins. You create it yourself |
 

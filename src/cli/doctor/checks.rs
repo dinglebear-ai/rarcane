@@ -108,11 +108,8 @@ pub fn check_dir_writable(label: &str, dir: &Path) -> DoctorCheck {
 
 /// Check that the binary is on `$PATH`.
 ///
-/// Claude Code stdio config (`~/.claude/settings.json`) resolves the binary by
-/// name. If it is not in PATH the stdio transport will silently fail.
-///
-/// # TEMPLATE
-/// Replace `"rarcane"` with your binary name (matches Cargo.toml `[[bin]] name`).
+/// It doesn't have to be: with npx, Docker or a full path rarcane runs fine. So a
+/// missing binary is only mentioned, not counted as a failure.
 pub fn check_binary_in_path(binary: &str) -> DoctorCheck {
     let path_var = std::env::var("PATH").unwrap_or_default();
     for dir in path_var.split(':') {
@@ -126,14 +123,11 @@ pub fn check_binary_in_path(binary: &str) -> DoctorCheck {
         }
     }
 
-    DoctorCheck::fail(
+    DoctorCheck::pass(
         "config",
         format!("Binary in PATH: {binary}"),
         format!(
-            "`{binary}` not found in $PATH.\n    \
-             → Run: install.sh   (installs to ~/.local/bin)\n    \
-             → Or:  cargo install --path .  (builds from source)\n    \
-             → Then add ~/.local/bin to your PATH."
+            "not found. That's fine with npx or Docker, or if your app has the full path to `{binary}`"
         ),
     )
 }
@@ -164,8 +158,7 @@ pub fn check_required_var(var_name: &str, value: &str) -> DoctorCheck {
             format!(
                 "Not set.\n    \
                  → Add to ~/.rarcane/.env:  {var_name}=<your_value>\n    \
-                 → Or export in your shell: export {var_name}=<your_value>\n    \
-                 TEMPLATE: Replace ~/.rarcane/ with your service data dir."
+                 → Or export in your shell: export {var_name}=<your_value>"
             ),
         )
     }
@@ -239,8 +232,7 @@ pub async fn check_upstream(base_url: &str) -> DoctorCheck {
                     "Upstream reachable",
                     format!(
                         "HTTP {status} from {health_url}\n    \
-                         → Check that the upstream service is healthy.\n    \
-                         TEMPLATE: Verify the correct health endpoint path."
+                         → Check that the upstream service is healthy."
                     ),
                     elapsed,
                 )
@@ -253,8 +245,7 @@ pub async fn check_upstream(base_url: &str) -> DoctorCheck {
                 "Upstream reachable",
                 format!(
                     "Could not reach {health_url}: {e}\n    \
-                     → Check RARCANE_API_URL is correct and the service is running.\n    \
-                     TEMPLATE: Replace RARCANE_API_URL with your service's env var."
+                     → Check RARCANE_API_URL is correct and the service is running."
                 ),
                 elapsed,
             )
@@ -282,8 +273,7 @@ pub fn check_port_available(host: &str, port: u16) -> DoctorCheck {
             format!(
                 "Bind address {bind} is unavailable: {e}\n    \
                  → Set RARCANE_MCP_PORT to a different port.\n    \
-                 → Or stop the process using this address: ss -tlnp | grep :{port}\n    \
-                 TEMPLATE: Replace RARCANE_MCP_PORT with your service prefix."
+                 → Or stop the process using this address: ss -tlnp | grep :{port}"
             ),
         ),
     }
@@ -340,8 +330,7 @@ pub fn check_auth_config(config: &Config) -> DoctorCheck {
                  1. Bind to loopback:    RARCANE_MCP_HOST=127.0.0.1\n    \
                  2. Set a bearer token:  RARCANE_MCP_TOKEN=$(openssl rand -hex 32)\n    \
                  3. Enable OAuth:        RARCANE_MCP_AUTH_MODE=oauth\n    \
-                 4. Upstream gateway:    RARCANE_NOAUTH=true\n    \
-                 TEMPLATE: Replace RARCANE_ prefix with your service prefix."
+                 4. Upstream gateway:    RARCANE_NOAUTH=true"
             ),
         ),
     }
