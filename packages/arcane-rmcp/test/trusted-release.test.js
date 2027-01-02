@@ -48,11 +48,14 @@ function withFixture(fn) {
   }
 }
 
-test("automatic and manual recovery keep the release-please.yml trusted caller and never use npm tokens", () => {
-  assert.match(caller, /recover:\n[\s\S]*uses: \.\/.github\/workflows\/release.yml[\s\S]*recover_draft: true/);
-  assert.match(caller, /release_id: \$\{\{ needs.release-please.outputs.release_id \}\}/);
+test("release.yml is always started as its own run, which npm trusts, and never uses npm tokens", () => {
+  assert.match(caller, /gh workflow run release\.yml --repo "\$GITHUB_REPOSITORY" --ref main/);
+  assert.match(caller, /-f release_id="\$RELEASE_ID" -f recover_draft=false/);
+  assert.match(caller, /RELEASE_ID: \$\{\{ needs.release-please.outputs.release_id \}\}/);
+  assert.doesNotMatch(caller, /uses: \.\/|recover_tag|id-token: write/);
   assert.match(caller, /steps.release.outputs.upload_url/);
-  assert.doesNotMatch(release, /workflow_dispatch:/);
+  assert.match(release, /\non:\n  workflow_dispatch:\n/);
+  assert.doesNotMatch(release, /workflow_call:/);
   assert.doesNotMatch(release, /NPM_TOKEN|NODE_AUTH_TOKEN|npm whoami|softprops\/action-gh-release/);
   assert.match(release, /npm install --global --ignore-scripts npm@11\.21\.3/);
   assert.match(release, /node-version: 24/);

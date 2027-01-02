@@ -1,7 +1,10 @@
 name: Release
 
+# release-please.yml starts this for a new draft, and a person starts it to finish
+# a draft that stopped halfway. npm trusts this file name, so don't call it from
+# another workflow.
 on:
-  workflow_call:
+  workflow_dispatch:
     inputs:
       tag_name:
         description: "Draft release tag to build and publish"
@@ -20,10 +23,6 @@ on:
         required: false
         type: boolean
         default: false
-    secrets:
-      RELEASE_PLEASE_TOKEN:
-        description: "Token that owns and publishes draft releases"
-        required: true
 
 concurrency:
   group: release-${{ inputs.tag_name }}
