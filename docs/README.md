@@ -1,74 +1,39 @@
-# Documentation index
+---
+title: "Rarcane docs"
+created: "2026-07-30"
+updated: "2027-01-02"
+---
 
-This directory contains focused guides for operating, adapting, testing, and releasing an `rarcane`-derived MCP server.
+# Rarcane docs
 
-## Start here
+rarcane lets your AI app manage Docker through Arcane. New here? Read the
+[main README](../README.md) first, then [Get started](QUICKSTART.md).
 
-| Doc | Use when you want to... |
+| Page | What it helps you with |
 |---|---|
-| `QUICKSTART.md` | Get the template running quickly. |
-| `ARCHITECTURE.md` | Understand the Rust module layout and layering rules. |
-| `PHILOSOPHY.md` | Understand the design principles behind the template. |
-| `AGENTS-FIRST.md` | Build outputs and workflows that are reliable for AI agents. |
-| `PATTERNS.md` | Read the canonical long-form pattern catalog. |
+| [Get started](QUICKSTART.md) | Get rarcane running, step by step |
+| [Every tool](API.md) | How to call a tool, and what each one needs |
+| [Settings](CONFIG.md) | Every setting and its default |
+| [Sign-in with Google](AUTH.md) | Let people sign in instead of sharing a password |
+| [The plugin](../plugins/rarcane/README.md) | Use rarcane as a plugin in Claude Code, Codex or Gemini |
 
-## Operations
+For people who work on the code:
 
-| Doc | Covers |
+| Page | What it helps you with |
 |---|---|
-| `DEPLOYMENT.md` | End-to-end deployment checklist. |
-| `DOCKER.md` | Docker image and Compose operations. |
-| `SYSTEMD.md` | User systemd deployment and runtime freshness checks. |
-| `CONFIG.md` | Configuration structure and auth policy summary. |
-| `ENV.md` | Environment variable reference. |
-| `OBSERVABILITY.md` | Health/status endpoints, logging, runtime checks. |
+| [Where things are](ARCHITECTURE.md) | Which file holds what, and how to add an action |
+| [Rules for the code](PATTERNS.md) | What `cargo xtask patterns` checks, and why |
+| [Rust](RUST.md) | Set up your computer to build the code |
+| [Tests](TESTING.md) | Run the tests, and try the tools against a real server |
+| [Checks and releases](CI.md) | What GitHub runs, and how a release is made |
+| [MCP registry](MCP-REGISTRY-PUBLISH-GUIDE.md) | How rarcane gets into the public list of MCP servers |
+| [Plugin packages](PLUGINS.md) | What is in the plugin folder, and how to change it |
+| [Tool contract](MCP_SCHEMA.md) | Made from the code: every group and its permission |
+| [JSON contracts](contracts/README.md) | The plan that `scaffold_intent` returns |
+| [Scripts](../scripts/README.md), [xtask](../xtask/README.md) | Small programs that help with the repo |
 
-## Development and quality
+If a page and the code disagree, the code is right.
 
-| Doc | Covers |
-|---|---|
-| `JUSTFILE.md` | `just` recipes and local operator commands. |
-| `XTASKS.md` | `cargo xtask` automation. |
-| `PRE-COMMIT.md` | Lefthook and fast local guardrails. |
-| `CI.md` | Local CI parity and release gates. |
-| `TESTING.md` | Rust tests, route tests, live MCP tests. |
-| `MCPORTER.md` | Live MCP tool/resource testing and CLI generation. |
-| `SCRIPTS.md` | Script categories and maintenance contract. |
-| `DOCS.md` | Documentation generation and references. |
-
-## Surfaces
-
-| Doc | Covers |
-|---|---|
-| `API.md` | MCP/CLI action shape and public HTTP probe endpoints. |
-| `WEB.md` | Why this upstream-client server does not ship a web UI. |
-| `AUTH.md` | Auth policies and security model. |
-| `PLUGINS.md` | Claude/Codex/Gemini plugin packaging. |
-| `MCP_SCHEMA.md` | Generated MCP tool schema/action contract. |
-| `MCP-REGISTRY-PUBLISH-GUIDE.md` | MCP registry publishing guidance. |
-
-## Directories
-
-| Directory | Contents |
-|---|---|
-| `contracts/` | Durable JSON Schema and rarcane compatibility contracts. |
-| `specs/` | Design specs and handoff documents for MCP-only wizard flows. |
-| `sessions/` | Saved session notes and agent handoff records. |
-| `references/` | Snapshots of external specifications and tooling docs (MCP spec, registry, etc.). |
-
-## Keeping docs current
-
-- Update focused docs when changing commands, scripts, routes, deployment, or plugin behavior.
-- Update `docs/PATTERNS.md` when a reusable repo-family pattern changes.
-- Regenerate schema docs after action changes:
-  ```bash
-  just schema-docs
-  ```
-- Refresh ignored external references when needed:
-  ```bash
-  scripts/refresh-docs.sh
-  ```
-- Validate before pushing:
-  ```bash
-  scripts/pre-release-check.sh
-  ```
+`sessions/`, `specs/` and `superpowers/` hold old notes and plans. `references/`, if you have
+it, holds copies of other projects' docs, which `scripts/refresh-docs.sh` downloads. Don't
+use either as instructions.

@@ -1,16 +1,16 @@
-# Scaffold intent examples
+# Example plans
 
-Checked-in rarcane payloads for `docs/contracts/scaffold-intent.schema.json`.
+Plans that follow `docs/contracts/scaffold-intent.schema.json`:
 
-| File | Use case |
+| File | What it plans |
 |---|---|
-| `scaffold-intent-upstream-client.json` | Thin upstream API wrapper. Required surfaces are MCP + CLI. |
-| `scaffold-intent-application-platform.json` | Application/platform server. Required surfaces are API + CLI + MCP + Web. |
+| `scaffold-intent-upstream-client.json` | A server that passes calls on to another service. It needs MCP and a command line |
+| `scaffold-intent-application-platform.json` | A program with its own data. It needs a web API, a command line, MCP and a web page |
 
-Validate examples with:
+Check them with:
 
 ```bash
 just scaffold-contract-check
 ```
 
-These examples are intent payloads only. They are not permission to mutate files; the `scaffold-project` skill must turn them into an approval-first plan.
+They are only plans. They give nobody permission to change files.

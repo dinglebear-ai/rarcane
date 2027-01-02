@@ -1,155 +1,77 @@
 ---
-title: "Authentication"
+title: "Sign-in with Google"
 created: "2026-07-30"
-updated: "2026-07-30"
+updated: "2027-01-02"
 ---
 
-# Authentication
+# Sign-in with Google
 
-This server supports two authentication mechanisms simultaneously: **static bearer tokens** and **OAuth 2.0**. They serve different audiences and can be active at the same time.
+With this, people sign in to rarcane with their Google account instead of sharing one
+password. They can also get permission to change things, which the password never gives. If
+only you use rarcane, on one computer, you don't need it: use `rarcane mcp`.
 
----
+## Set it up
 
-## Why two mechanisms?
+1. Give rarcane an `https://` address through a reverse proxy, such as
+   `https://rarcane.example.com`.
+2. Create an OAuth client at Google, of the type "Web application". Register exactly the
+   return address that rarcane uses: your address followed by `/auth/google/callback`.
+3. Set these as environment variables or in `~/.rarcane/.env`. In `config.toml` they don't
+   work at the moment:
 
-**Bearer tokens** are for agents and automation. An agent sets `Authorization: Bearer <token>` and makes calls. No browser, no redirect flow, no session cookie — just a shared secret. Tokens are fast to issue (`just gen-token`) and easy to rotate.
+   ```bash
+   RARCANE_MCP_HOST=0.0.0.0
+   RARCANE_MCP_AUTH_MODE=oauth
+   RARCANE_MCP_PUBLIC_URL=https://rarcane.example.com
+   RARCANE_MCP_GOOGLE_CLIENT_ID=...
+   RARCANE_MCP_GOOGLE_CLIENT_SECRET=...
+   RARCANE_MCP_AUTH_ADMIN_EMAIL=admin@example.com
+   RARCANE_MCP_TOKEN_ENCRYPTION_KEY=...
+   ```
 
-**OAuth** is for humans. It runs a full browser-based Google OAuth flow, issues short-lived JWTs, and maintains refresh tokens. This is the right choice when a human user needs to grant access through a UI without ever seeing a raw token.
+   Make the last one with `openssl rand -hex 32`. Store it with your secrets and don't
+   change it later.
+4. Choose where sign-ins are kept. The default is the folder `~/.labby`, which other
+   Dinglebear servers use too. Give rarcane its own files:
 
-When both are configured, each request is accepted if it satisfies either mechanism. A human signs in via OAuth; an agent uses a token. They share the same server.
+   ```bash
+   RARCANE_MCP_AUTH_SQLITE_PATH=/home/you/.rarcane/auth.db
+   RARCANE_MCP_AUTH_KEY_PATH=/home/you/.rarcane/auth-jwt.pem
+   ```
 
----
+   In a container, use `/data/auth.db` and `/data/auth-jwt.pem`. Keep both files when you
+   update, or everyone has to sign in again.
+5. Start `rarcane serve` and connect a test app before you rely on it.
 
-## Scopes
+With `RARCANE_MCP_HOST=127.0.0.1` there is no sign-in, and everyone who reaches rarcane gets
+in. So keep `0.0.0.0` when a proxy stands in front of it, and use a firewall or a Docker
+network to make sure that people only come in through the proxy.
 
-All non-trivial actions require at least `rarcane:read`. Mutating actions require `rarcane:write`, which also satisfies read checks. The `help` action is always public.
+## Who gets in
 
-Static bearer tokens default to `rarcane:read` only. OAuth tokens carry whatever scopes the OAuth flow issued.
+- The Google account in `RARCANE_MCP_AUTH_ADMIN_EMAIL` may sign in.
+- `RARCANE_MCP_TOKEN` keeps working next to sign-in. To stop that, leave it empty, or set
+  `disable_static_token_with_oauth = true` under `[mcp.auth]` in `config.toml`.
+- Looking needs the permission `rarcane:read`. The tools that change something need
+  `rarcane:write`, which your app asks for when you sign in.
 
----
+## Only one copy
 
-## Configuring bearer token auth
+Run one rarcane at an address when you use sign-in. The list of sign-ins and the key that
+signs them are files on that computer. Two copies would not know each other's sign-ins.
 
-```bash
-# Generate a token
-export RARCANE_MCP_TOKEN=$(openssl rand -hex 32)
+## Addresses
 
-# Or: just gen-token
+Apps find the sign-in pages by themselves. rarcane describes them at the standard addresses,
+and also under `/mcp`:
+
+```text
+/mcp/.well-known/oauth-authorization-server
+/mcp/.well-known/openid-configuration
+/mcp/.well-known/oauth-protected-resource
 ```
 
-Set `RARCANE_MCP_TOKEN` in your environment or `.env` file. Clients authenticate with:
+The address your app connects to is your public address followed by `/mcp`.
 
-```
-Authorization: Bearer <token>
-```
-
-That's all. The server validates the header on every request to `/mcp`.
-
----
-
-## Configuring OAuth
-
-Set the following environment variables:
-
-```bash
-RARCANE_MCP_AUTH_MODE=oauth
-RARCANE_MCP_PUBLIC_URL=https://your-server.rarcane.com   # public URL for OAuth callbacks
-RARCANE_MCP_GOOGLE_CLIENT_ID=...
-RARCANE_MCP_GOOGLE_CLIENT_SECRET=...
-RARCANE_MCP_AUTH_ADMIN_EMAIL=you@rarcane.com
-```
-
-The server exposes standard OAuth discovery endpoints under `/mcp/.well-known/` that MCP clients can use for dynamic registration. Session cookies are disabled — all auth is via `Authorization` headers.
-
-OAuth and bearer token can coexist: set both `RARCANE_MCP_TOKEN` and the OAuth variables. To disable bearer tokens while OAuth is active, set `disable_static_token_with_oauth = true` under `[mcp.auth]` in `config.toml` (this is a config file field, not an environment variable).
-
----
-
-## The startup guard
-
-**The HTTP server will refuse to start if it is binding to a non-loopback address with no authentication configured.**
-
-This is enforced by `server::resolve_auth_policy_kind()`. The exact error:
-
-```
-Refusing to bind MCP server to 0.0.0.0 without authentication.
-
-Choose one of:
-1. Bind to loopback:    RARCANE_MCP_HOST=127.0.0.1
-2. Set a bearer token:  RARCANE_MCP_TOKEN=$(openssl rand -hex 32)
-3. Enable OAuth:        RARCANE_MCP_AUTH_MODE=oauth (+ OAuth credentials)
-4. Disable auth:        RARCANE_MCP_HOST=127.0.0.1 RARCANE_MCP_NO_AUTH=true
-5. Upstream gateway:    RARCANE_NOAUTH=true  (if a proxy handles auth)
-```
-
-The guard passes when any of the following is true:
-
-| Condition | Variable | Notes |
-|---|---|---|
-| Loopback bind | `RARCANE_MCP_HOST=127.0.0.1` | Trust boundary is the network address |
-| Bearer token set | `RARCANE_MCP_TOKEN=<token>` | Auth middleware enforces it |
-| OAuth enabled | `RARCANE_MCP_AUTH_MODE=oauth` | Auth middleware enforces it |
-| Auth disabled | `RARCANE_MCP_HOST=127.0.0.1` + `RARCANE_MCP_NO_AUTH=true` | Local dev — see below |
-| Gateway override | `RARCANE_NOAUTH=true` | Upstream handles auth — see below |
-
----
-
-## Local development (no auth)
-
-For local development, disable auth entirely:
-
-```bash
-just dev
-# equivalent to: RARCANE_MCP_HOST=127.0.0.1 RARCANE_MCP_NO_AUTH=true cargo run -- serve mcp
-```
-
-`RARCANE_MCP_NO_AUTH=true` is accepted only on a loopback bind. It sets the auth policy to `LoopbackDev`, removes the auth middleware, and requires no token for local calls.
-
-**Do not use this in production.**
-
----
-
-## Upstream gateway / MCP proxy (no server-level auth)
-
-If you deploy behind a gateway that handles authentication for all services (e.g. an MCP proxy that validates tokens before routing to this server), you can disable auth at the server level:
-
-```bash
-RARCANE_NOAUTH=true         # acknowledge the startup guard that an upstream gateway handles auth
-```
-
-`RARCANE_NOAUTH=true` selects the explicit `TrustedGatewayUnscoped` policy. It removes the local auth middleware and scope checks, so only use it when a trusted upstream gateway enforces both authentication and authorization before traffic reaches this server.
-
----
-
-## Stdio transport
-
-The stdio transport (`rarcane mcp`) bypasses all HTTP auth entirely. It is always `LoopbackDev` — the trust boundary is the OS pipe between parent and child process. Scope checks are not enforced in stdio mode. This matches the MCP spec: stdio servers are local, trusted, subprocess connections.
-
----
-
-## Auth policy reference
-
-The `AuthPolicy` enum in `src/server.rs` controls what the router does:
-
-| Policy | When | Auth enforced? | Scope checks? |
-|---|---|---|---|
-| `LoopbackDev` | Loopback bind, or stdio mode. `RARCANE_MCP_NO_AUTH=true` also enables this policy for loopback development. | No | No |
-| `TrustedGatewayUnscoped` | Non-loopback no-auth deployment with `RARCANE_NOAUTH=true` | No | No |
-| `Mounted { auth_state: None }` | Bearer-only mode | Yes (token) | Yes |
-| `Mounted { auth_state: Some(_) }` | OAuth mode (+ optional token) | Yes (OAuth / token) | Yes |
-
-Public endpoints (`/health`, `/status`) are never gated by auth, regardless of policy. `/status` returns only local redacted runtime metadata.
-
-## OAuth deployment topology
-
-OAuth state uses a host-local SQLite database, and signing-key material is also
-local to the deployment. Run OAuth mode as a single replica on one host. Multiple
-replicas, especially across hosts, can disagree about clients, sessions, and
-token signing keys. Horizontal OAuth scaling is unsupported until those stores
-are externalized or deliberately shared with safe locking and key rotation.
-
----
-
-## TEMPLATE
-
-When you adapt this template, replace all `RARCANE_` prefixes with your service's prefix throughout `src/config.rs`, `src/main.rs`, and this document.
+The sign-in itself comes from the `labby-auth` library, at a fixed version. It has more
+settings. They all start with `RARCANE_MCP_` too.
