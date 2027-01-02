@@ -216,7 +216,7 @@ watcher that tells it when a rarcane server goes down. It needs `rarcane` on you
 
 From a copy of this repo, `claude --plugin-dir ./plugins/rarcane` starts Claude Code with
 it. Use the plugin or add the server by hand, not both, or you get every tool twice. The
-[plugin's README](plugins/rarcane/README.md) has more.
+[plugin's README](https://github.com/dinglebear-ai/rarcane/blob/main/plugins/rarcane/README.md) has more.
 
 ### Without an app
 
@@ -272,7 +272,7 @@ else goes in `params`:
 {"name":"arcane_container_list","arguments":{"envId":"<id>","params":{"status":"running","limit":10}}}
 ```
 
-Each tool tells your app what it accepts. [Every tool](docs/API.md) lists what each one
+Each tool tells your app what it accepts. [Every tool](https://github.com/dinglebear-ai/rarcane/blob/main/docs/API.md) lists what each one
 needs, and which ones need Arcane 3.
 
 ### Say yes to a change
@@ -342,7 +342,7 @@ that is already set wins over that file.
 
 Settings can also go in `~/.rarcane/config.toml`, or a `config.toml` in the folder you start
 rarcane from. Environment variables and the `.env` file win over it. See
-[`config.example.toml`](config.example.toml) and [the settings page](docs/CONFIG.md).
+[`config.example.toml`](https://github.com/dinglebear-ai/rarcane/blob/main/config.example.toml) and [the settings page](https://github.com/dinglebear-ai/rarcane/blob/main/docs/CONFIG.md).
 
 ### Arcane
 
@@ -372,7 +372,7 @@ These matter when you run `rarcane serve`.
 
 ### Sign-in with Google
 
-These matter when you set `RARCANE_MCP_AUTH_MODE=oauth`. The [sign-in page](docs/AUTH.md)
+These matter when you set `RARCANE_MCP_AUTH_MODE=oauth`. The [sign-in page](https://github.com/dinglebear-ai/rarcane/blob/main/docs/AUTH.md)
 has the steps and more settings.
 
 | Setting | Default | What it is |
@@ -513,7 +513,7 @@ CLI shim      (src/cli.rs)          argv -> service -> stdout
 
 The app and the command line use the same `ArcaneService`, so they follow the same rules.
 `src/actions.rs` is the list of everything rarcane can do. [Where things
-are](docs/ARCHITECTURE.md) has more.
+are](https://github.com/dinglebear-ai/rarcane/blob/main/docs/ARCHITECTURE.md) has more.
 
 It uses the addresses of
 [Arcane 3.6.0](https://github.com/getarcaneapp/arcane/tree/v3.6.0/backend/internal). With
@@ -532,7 +532,7 @@ npm --prefix packages/arcane-rmcp run check
 just template-check
 ```
 
-None of these need an Arcane server. [Tests](docs/TESTING.md) says more.
+None of these need an Arcane server. [Tests](https://github.com/dinglebear-ai/rarcane/blob/main/docs/TESTING.md) says more.
 
 ### Files that change together
 
@@ -580,15 +580,15 @@ More MCP servers from Dinglebear:
 
 ## More docs
 
-- [All docs](docs/README.md)
-- [Quickstart](docs/QUICKSTART.md), step by step.
-- [Sign-in with Google](docs/AUTH.md).
-- [Every tool](docs/API.md), and what it needs.
-- [The skill](plugins/rarcane/skills/rarcane/SKILL.md) that teaches an assistant to use it.
+- [All docs](https://github.com/dinglebear-ai/rarcane/blob/main/docs/README.md)
+- [Quickstart](https://github.com/dinglebear-ai/rarcane/blob/main/docs/QUICKSTART.md), step by step.
+- [Sign-in with Google](https://github.com/dinglebear-ai/rarcane/blob/main/docs/AUTH.md).
+- [Every tool](https://github.com/dinglebear-ai/rarcane/blob/main/docs/API.md), and what it needs.
+- [The skill](https://github.com/dinglebear-ai/rarcane/blob/main/plugins/rarcane/skills/rarcane/SKILL.md) that teaches an assistant to use it.
 
 ## License
 
-The parts written by Dinglebear are licensed under [AGPL-3.0-only](LICENSE). If your
+The parts written by Dinglebear are licensed under [AGPL-3.0-only](https://github.com/dinglebear-ai/rarcane/blob/main/LICENSE). If your
 organization needs other terms, you can get a separate commercial license. Code from
 others keeps its own license. See
 [LICENSING.md](https://github.com/dinglebear-ai/rarcane/blob/main/LICENSING.md).
