@@ -54,15 +54,14 @@ A file of more than 512,000 bytes fails too, unless it is in
 release-please writes `CHANGELOG.md` from the titles of merged pull requests, and collects the
 changes in a pull request with the new version. Merging that does the rest:
 
-1. release-please makes a draft release and starts `release.yml`.
+1. release-please makes a draft release and its tag, and starts `release.yml` from that tag.
 2. `release.yml` builds the programs, signs off where they came from, and adds them to the
    draft with their checksums.
 3. It checks those files again and publishes the npm package.
 4. It publishes the draft. That starts the Docker image and the MCP registry.
 
-Leave `main` alone between merging that pull request and the start of `release.yml`. If
-`main` has moved on, the build stops, because GitHub would record the wrong commit as its
-source. Then make a new version. Never move a tag or reset `main`.
+The tag is made in step 1, so the build always uses the commit of the release, also when
+`main` has moved on. Never move a tag or reset `main`.
 
 Each release has these files, each with a `.sha256` beside it:
 
@@ -91,8 +90,8 @@ It uses the files on the draft, checks where they came from, and publishes the n
 if that version isn't out yet. It stops if a tag has moved, a file has changed or the version
 doesn't match. Don't make a second draft, and don't point the tag at a later commit.
 
-If `release.yml` never started and `main` hasn't moved since, run the same command with
-`recover_draft=false`. It then builds the files first.
+If the files aren't on the draft yet, open the run that failed on GitHub and choose
+**Re-run failed jobs**. That works for `release-please.yml` and for `release.yml`.
 
 ## Publishing to npm
 

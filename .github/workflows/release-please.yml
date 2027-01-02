@@ -64,6 +64,26 @@ jobs:
     permissions:
       actions: write
     steps:
+      # A run started from the tag always builds this commit, also when main has
+      # moved on while this job waited.
+      - name: Make the release tag at the exact commit
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          TAG_NAME: ${{ needs.release-please.outputs.tag_name }}
+          SOURCE_REF: ${{ needs.release-please.outputs.source_ref }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$TAG_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ && "$SOURCE_REF" =~ ^[0-9a-f]{40}$ ]]
+          # matching-refs answers with an empty list when there is no such tag.
+          existing=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG_NAME" \
+            | jq -r --arg ref "refs/tags/$TAG_NAME" '.[] | select(.ref == $ref) | .object.sha')
+          if [[ -z "$existing" ]]; then
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG_NAME" -f sha="$SOURCE_REF" >/dev/null
+          elif [[ "$existing" != "$SOURCE_REF" ]]; then
+            echo "::error::$TAG_NAME already points at $existing, not at $SOURCE_REF. Never move it; make a new version."
+            exit 1
+          fi
       - name: Start release.yml for the new draft
         env:
           GH_TOKEN: ${{ github.token }}
@@ -73,6 +93,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref main \
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG_NAME" \
             -f tag_name="$TAG_NAME" -f source_ref="$SOURCE_REF" \
             -f release_id="$RELEASE_ID" -f recover_draft=false

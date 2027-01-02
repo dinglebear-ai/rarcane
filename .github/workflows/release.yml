@@ -58,7 +58,7 @@ jobs:
           set -euo pipefail
           tag="$TAG_NAME"
           source_ref="$SOURCE_REF"
-          test "$GITHUB_REF" = refs/heads/main
+          [[ "$GITHUB_REF" == refs/heads/main || "$GITHUB_REF" == "refs/tags/$tag" ]] || { echo "::error::Start this from main or from the tag of this release"; exit 1; }
           [[ "$RELEASE_ID" =~ ^[0-9]+$ ]] || { echo "::error::release_id must be a numeric draft ID"; exit 1; }
           test -n "$tag" || { echo "::error::tag_name is required"; exit 1; }
           test -n "$source_ref" || { echo "::error::source_ref is required"; exit 1; }
