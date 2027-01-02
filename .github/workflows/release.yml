@@ -370,14 +370,15 @@ jobs:
             grep -q 'E404' "$RUNNER_TEMP/npm-view.err" || { cat "$RUNNER_TEMP/npm-view.err" >&2; exit 1; }
             npm publish --provenance --access public --registry "$registry" "$TARBALL"
           fi
-          for _ in {1..20}; do
+          # npm accepts a package first and shows it a few minutes later.
+          for _ in {1..80}; do
             if actual=$(npm view "$package" dist.integrity --json --registry "$registry" 2>/dev/null); then
               test "$(jq -er '.' <<<"$actual")" = "$INTEGRITY"
               exit 0
             fi
-            sleep 3
+            sleep 10
           done
-          echo "::error::Published npm version could not be verified"
+          echo "::error::npm accepted $package but doesn't show it yet. Once it does, re-run the failed jobs."
           exit 1
 
   finalize-release:
