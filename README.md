@@ -1,3 +1,5 @@
+![Rarcane](https://raw.githubusercontent.com/dinglebear-ai/rarcane/main/assets/brand/banner.png)
+
 # arcane-rmcp
 
 Arcane Docker and Compose management over MCP and CLI with authenticated stdio and HTTP.
