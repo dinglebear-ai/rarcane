@@ -9,6 +9,50 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
                Format: ## [X.Y.Z] — YYYY-MM-DD
                Use Added / Changed / Deprecated / Removed / Fixed / Security headers. -->
 
+## [0.7.0](https://github.com/dinglebear-ai/rarcane/compare/v0.6.0...v0.7.0) (2027-01-02)
+
+
+### Added
+
+* add a logo, tool icons and store pictures ([#65](https://github.com/dinglebear-ai/rarcane/issues/65)) ([0d4119b](https://github.com/dinglebear-ai/rarcane/commit/0d4119b99d430b91ec4497d5baa96de6a62764f8))
+* align arcane npm launcher naming ([3f44bec](https://github.com/dinglebear-ai/rarcane/commit/3f44becf93eaa8ebb8b7892225e5172ecc58acf2))
+* Arcane 3.6 operation coverage and native Apple Silicon releases ([#59](https://github.com/dinglebear-ai/rarcane/issues/59)) ([d733cd8](https://github.com/dinglebear-ai/rarcane/commit/d733cd840aefc01a49aaa2b14b7b157abb5bc01a))
+* **release:** publish canonical MCP Registry metadata ([#43](https://github.com/dinglebear-ai/rarcane/issues/43)) ([6110632](https://github.com/dinglebear-ai/rarcane/commit/61106320ae9f559a3afde56e42fe77175aca09a3))
+
+
+### Fixed
+
+* address lavra review findings ([56d53d8](https://github.com/dinglebear-ai/rarcane/commit/56d53d84156839c15659d985209785c4c54dbac7))
+* build native Windows and verify native Mac releases ([#61](https://github.com/dinglebear-ai/rarcane/issues/61)) ([7646389](https://github.com/dinglebear-ai/rarcane/commit/76463893aa9e7ec92fa1f47fbe3789996dce0a76))
+* build the Docker image again, and wait longer for npm ([#71](https://github.com/dinglebear-ai/rarcane/issues/71)) ([0a04702](https://github.com/dinglebear-ai/rarcane/commit/0a047024b5a9687497cfe53583386b50d09046bf))
+* **ci:** allow cold multi-arch image builds ([061b30b](https://github.com/dinglebear-ai/rarcane/commit/061b30bc10f6d1176672333830f450f2e721775e))
+* **ci:** preserve existing Kache config ([#42](https://github.com/dinglebear-ai/rarcane/issues/42)) ([09aa792](https://github.com/dinglebear-ai/rarcane/commit/09aa79287d3f14aec7891e7a28c826cdb9a05855))
+* **ci:** repair invalid action pins ([5115543](https://github.com/dinglebear-ai/rarcane/commit/511554333f5b40f81e5937e192c2eb60f689d993))
+* **ci:** switch OpenWiki to local openai-compatible proxy ([6f557a3](https://github.com/dinglebear-ai/rarcane/commit/6f557a3dcf460cda5d12b21390f8963aa225baea))
+* **ci:** upgrade Trivy scanner action ([eddf4ca](https://github.com/dinglebear-ai/rarcane/commit/eddf4ca44fc72e73e57f6bfa43a5a092c1908294))
+* **compose:** bind MCP to trusted interfaces ([#45](https://github.com/dinglebear-ai/rarcane/issues/45)) ([e9a10d3](https://github.com/dinglebear-ai/rarcane/commit/e9a10d339d3d46cf755091cb4eaf8fb6abfb559a))
+* **docker:** isolate multi-arch cargo caches ([38e281a](https://github.com/dinglebear-ai/rarcane/commit/38e281a26476bf55a6f4b7b629a57a3cd2630784))
+* let the Docker files start, and keep your settings in setup repair ([#69](https://github.com/dinglebear-ai/rarcane/issues/69)) ([34dedcd](https://github.com/dinglebear-ai/rarcane/commit/34dedcdf90ef42c62277b1900052eb5c126aaf3a))
+* **mcp:** use DNS-only Registry publisher ([#44](https://github.com/dinglebear-ai/rarcane/issues/44)) ([db009ab](https://github.com/dinglebear-ai/rarcane/commit/db009ab37c90da71b6a93bfa5751d0e3c793eb66))
+* migrate MCP models to rmcp 2.2 ([a65ed85](https://github.com/dinglebear-ai/rarcane/commit/a65ed8532baf070f77180c6b9f4416fd2bf72a2d))
+* **plugin:** align manifest repository URLs and contract test with the real repo name ([3b1a004](https://github.com/dinglebear-ai/rarcane/commit/3b1a0043a84dcca51a4ab7745999ad3af1c71dd6))
+* **plugin:** stop the monitor command referencing ${user_config.*} ([a4bfa41](https://github.com/dinglebear-ai/rarcane/commit/a4bfa41122cab5241c6085ab26f55943a278c508))
+* publish npm launcher as @dinglebear/rarcane ([ad4a6f6](https://github.com/dinglebear-ai/rarcane/commit/ad4a6f65a10ba0ad9da68d442211030ad30779b0))
+* **release:** accept native Windows checksum binary marker ([#64](https://github.com/dinglebear-ai/rarcane/issues/64)) ([acae50c](https://github.com/dinglebear-ai/rarcane/commit/acae50ccfe45372aa2ae5d426118c075d1052981))
+* **release:** install Windows archive tool ([16d5873](https://github.com/dinglebear-ai/rarcane/commit/16d58738cc2db3137de2303bfbdebe6f85fc6e6d))
+* **release:** install Windows archive tool ([5e969ef](https://github.com/dinglebear-ai/rarcane/commit/5e969ef6fc87123e5d87006844f12824485ff4e4))
+* **release:** install Windows assembler ([361f045](https://github.com/dinglebear-ai/rarcane/commit/361f0458ca438df50606af92f451d1ee446028ee))
+* **release:** make draft publishing source-safe ([edc7380](https://github.com/dinglebear-ai/rarcane/commit/edc7380dd567de9c0ad6dbc392d560d62096c72f))
+* **release:** synchronize npm lock metadata ([ccaec69](https://github.com/dinglebear-ai/rarcane/commit/ccaec69112093da8166bf8a39f6384ad60911e63))
+* **release:** synchronize server registry metadata ([fdbe902](https://github.com/dinglebear-ai/rarcane/commit/fdbe90219a227e38392f140e88ff3756c711d4f9))
+* **release:** use draft owner token ([e07a3a2](https://github.com/dinglebear-ai/rarcane/commit/e07a3a2d54e001ee7470cdef5ffb3e399d63ba64))
+* **release:** use draft owner token ([0809d14](https://github.com/dinglebear-ai/rarcane/commit/0809d142ddbb8c3ad6bcf1c971f69c7659a48892))
+* remediate comprehensive repository review ([de496d1](https://github.com/dinglebear-ai/rarcane/commit/de496d104a632feedcec0818256ac9fa698f94a3))
+* remediate comprehensive review findings ([5e6398d](https://github.com/dinglebear-ai/rarcane/commit/5e6398d96560c8f498e42059cc937447d32aef92))
+* route rust builds through sccache wrapper ([e9ceeb1](https://github.com/dinglebear-ai/rarcane/commit/e9ceeb17e59d45a512ae66c7d930a63d86cacc14))
+* update vulnerable cmov dependency ([b6bda37](https://github.com/dinglebear-ai/rarcane/commit/b6bda37a9457ee34c6e2b579902189214fa4a7a0))
+* validate staged npm release assets ([1c5a787](https://github.com/dinglebear-ai/rarcane/commit/1c5a7877f26278b404168520ae00d662de698e2b))
+
 ## [0.6.0](https://github.com/dinglebear-ai/rarcane/compare/v0.5.0...v0.6.0) (2027-01-02)
 
 

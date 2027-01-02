@@ -1,6 +1,6 @@
 {
   "name": "@dinglebear/rarcane",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "license": "AGPL-3.0-only",
   "description": "Lets your AI app manage your Docker containers and Compose projects through Arcane.",
   "homepage": "https://rarcane.dinglebear.ai",
