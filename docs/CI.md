@@ -30,7 +30,7 @@ The files are in `.github/workflows/`. Most are short, and use the shared ones i
 | `dependabot-auto-merge.yml` | Pull requests of Dependabot | Merges small updates once the checks are green |
 | `release-please.yml` | After `ci.yml` on `main` | Keeps a release pull request ready, and starts a release once it is merged |
 | `release.yml` | Started by `release-please.yml`, or by hand to repair a release | Builds rarcane for Linux, Windows and Mac, and publishes the npm package |
-| `docker-check.yml` | Pull requests that change the Docker files or the version | Builds, starts and scans the Docker image without publishing it |
+| `docker-check.yml` | Pull requests that change the Docker files or the version | Builds the Docker image, starts the server in it and scans it, without publishing |
 | `docker-publish.yml` | A release is published | Builds, scans and publishes the Docker image |
 | `mcp-registry.yml` | A release is published | Updates the [MCP registry](MCP-REGISTRY-PUBLISH-GUIDE.md) |
 

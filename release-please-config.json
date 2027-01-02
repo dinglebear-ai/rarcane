@@ -5,6 +5,7 @@
   "include-component-in-tag": false,
   "always-update": true,
   "draft": true,
+  "force-tag-creation": true,
   "bootstrap-sha": "c3aa12be12acfb05a6c0da53593c4e430647f140",
   "label": "autorelease: pending,release-please",
   "release-label": "autorelease: tagged,release-please",

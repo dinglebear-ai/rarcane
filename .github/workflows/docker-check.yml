@@ -42,6 +42,32 @@ jobs:
           push: false
       - name: Start the program in the image
         run: docker run --rm rarcane:check --version
+      - name: Start the server as docker-compose.prod.yml does
+        shell: bash
+        run: |
+          set -euo pipefail
+          token=$(openssl rand -hex 32)
+          docker run -d --name rarcane --user 1000:1000 --read-only --tmpfs /tmp \
+            --tmpfs /data:uid=1000,gid=1000 --cap-drop ALL --security-opt no-new-privileges:true \
+            --health-interval 2s -p 127.0.0.1:40110:40110 \
+            -e RARCANE_MCP_HOST=0.0.0.0 -e RARCANE_MCP_TOKEN="$token" \
+            -e RARCANE_API_URL=http://127.0.0.1:9 -e RARCANE_API_KEY=made-up rarcane:check
+          for _ in {1..30}; do
+            health=$(docker inspect --format '{{.State.Health.Status}}' rarcane)
+            [[ "$health" != healthy ]] || break
+            sleep 2
+          done
+          docker logs rarcane
+          test "$health" = healthy
+          curl -fsS http://127.0.0.1:40110/health
+          # /mcp must answer, but only to someone who has the token.
+          body='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"check","version":"1"}}}'
+          ask() {
+            curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:40110/mcp \
+              -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d "$body" "$@"
+          }
+          test "$(ask)" = 401
+          test "$(ask -H "Authorization: Bearer $token")" = 200
       - name: Refuse serious problems that have a fix
         uses: aquasecurity/trivy-action@d2a0b60797ff03db6132bd4e2b293f9b37081297 # Trivy v0.74.0
         with:
