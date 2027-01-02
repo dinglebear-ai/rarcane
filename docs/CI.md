@@ -34,12 +34,15 @@ Three workflows cover CI, Docker publishing, and releases:
 ### `.github/workflows/ci.yml`
 
 Runs on push/PR to main:
-- `fmt`: `cargo fmt -- --check`
-- `clippy`: `cargo clippy -- -D warnings`
-- `test`: `cargo nextest run --profile ci`
-- `toml`: `taplo check`
-- `deny`: `cargo deny check`
-- `gitleaks`: secret scanning
+- `rust`: format, MSRV `cargo check` and test build, `cargo clippy` with warnings denied,
+  and `cargo nextest run --profile ci`, in one job to save Rust runner time
+- `toml`: `taplo check` and `taplo fmt --check`
+- `template`: generated docs, plugin layout and coupled files
+- `audit`: `cargo deny check`
+- `npm`: launcher tests and package contents
+
+`rust`, `toml`, `audit` and `npm` call the shared workflows in
+[dinglebear-ai/workflows](https://github.com/dinglebear-ai/workflows), pinned to a commit.
 
 ### `.github/workflows/docker-publish.yml`
 
@@ -138,7 +141,7 @@ All repos require `taplo` for TOML formatting:
 
 ```bash
 taplo format     # format
-taplo check      # CI check
+taplo check && taplo fmt --check  # CI check
 ```
 
 Install: `cargo install taplo-cli` or `mise use taplo`.

@@ -10,27 +10,11 @@ permissions:
 
 jobs:
   auto-merge:
-    name: Auto-merge patch/minor updates
-    # Hosted, not ci-pool-ops: this job checks out nothing and only reads pinned
-    # metadata plus two GitHub API calls, so it has no reason to occupy a
-    # privileged (DinD) self-hosted runner.
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    if: >-
-      github.actor == 'dependabot[bot]' &&
-      github.event.pull_request.head.repo.full_name == github.repository
-    steps:
-      - name: Fetch Dependabot metadata
-        id: meta
-        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98  # v3.1.0
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Enable auto-merge for patch and minor updates
-        if: |
-          steps.meta.outputs.update-type == 'version-update:semver-patch' ||
-          steps.meta.outputs.update-type == 'version-update:semver-minor'
-        run: gh pr merge --auto --squash "$PR_URL"
-        env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    name: Auto-merge patch and minor updates
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: dinglebear-ai/workflows/.github/workflows/dependabot-automerge.yml@6671208769f8bfeccb76f17b8adf23ce21a92e54
+    with:
+      runner-labels-json: '"ubuntu-24.04"'
+      approve: false
