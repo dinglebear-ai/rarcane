@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The install script works when you pipe it from `curl` into `bash`, as the README says. It stopped with "unbound variable".
 - `docker-compose.prod.yml` opens the port for your own computer, or at `RARCANE_MCP_BIND_ADDRESS`. It used two addresses that Docker refuses on any other computer.
 - `docker-compose.yml` starts again.
 - `setup repair` changes only its own settings in `.env`. It used to drop every other line, such as `RARCANE_MCP_ALLOWED_HOSTS`.

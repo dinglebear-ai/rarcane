@@ -158,3 +158,22 @@ fn schema_contract_doc_tracks_known_actions() {
         "schemas.rs should derive action enum from action metadata"
     );
 }
+
+#[test]
+fn installer_runs_when_piped_into_bash() {
+    let home = tempfile::tempdir().unwrap();
+    let output = std::process::Command::new("bash")
+        .stdin(fs::File::open("scripts/install.sh").unwrap())
+        .env("HOME", home.path())
+        .env_remove("INSTALL_DIR")
+        // Nothing is downloaded: the installer refuses this address.
+        .env("ARCANE_RMCP_RELEASE_BASE_URL", "http://127.0.0.1:1")
+        .env_remove("ARCANE_RMCP_ALLOW_INSECURE_HTTP")
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("refusing insecure download URL"),
+        "{stderr}"
+    );
+}

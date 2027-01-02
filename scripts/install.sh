@@ -136,6 +136,7 @@ main() {
   printf 'Installed %s to %s/%s\n' "${BINARY_NAME}" "${INSTALL_DIR}" "${BINARY_NAME}"
 }
 
-if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+# BASH_SOURCE is empty when the script is piped into bash.
+if [[ "${BASH_SOURCE[0]:-$0}" == "$0" ]]; then
   main "$@"
 fi
