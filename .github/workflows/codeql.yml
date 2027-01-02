@@ -1,61 +1,34 @@
 name: CodeQL
 
 on:
+  # A change to the scan itself is tried before it lands.
+  pull_request:
+    paths: [.github/workflows/codeql.yml]
   push:
     branches: [main]
   schedule:
     # Weekly scan on Wednesdays at 08:00 UTC
     - cron: "0 8 * * 3"
 
+permissions:
+  contents: read
+
 jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
-    runs-on: ci-pool-ops
-    timeout-minutes: 20
-    permissions:
-      security-events: write
-      actions: read
-      contents: read
-
     strategy:
       fail-fast: false
       matrix:
-        language: [rust, javascript-typescript]
-
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Initialize CodeQL
-        uses: github/codeql-action/init@7188fc363630916deb702c7fdcf4e481b751f97a # v4.37.1
-        with:
-          languages: ${{ matrix.language }}
-          queries: security-extended
-
-      - name: Cache Cargo
-        if: matrix.language == 'rust'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ${{ github.repository }}-codeql-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: ${{ github.repository }}-codeql-
-
-      - name: Install Rust
-        if: matrix.language == 'rust'
-        uses: ./.github/actions/setup-rust-kache
-        with:
-          toolchain: "1.99.1"
-          enable-cache: false
-
-      - name: Build
-        if: matrix.language == 'rust'
-        run: cargo build --locked
-
-      - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@7188fc363630916deb702c7fdcf4e481b751f97a # v4.37.1
-        with:
-          category: "/language:${{ matrix.language }}"
+        include:
+          - language: rust
+          - language: javascript-typescript
+    permissions:
+      actions: read
+      contents: read
+      packages: read
+      security-events: write
+    uses: dinglebear-ai/workflows/.github/workflows/codeql.yml@c6897f6b5922d37dbb608919ecdf000f53653f64
+    with:
+      language: ${{ matrix.language }}
+      runner-labels-json: '"ubuntu-24.04"'
+      timeout-minutes: 45

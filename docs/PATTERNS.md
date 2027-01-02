@@ -1414,9 +1414,7 @@ Every repo has three workflows:
 
 ### `.github/workflows/ci.yml`
 Runs on push/PR to main:
-- `fmt`: `cargo fmt -- --check`
-- `clippy`: `cargo clippy -- -D warnings`  
-- `test`: `cargo nextest run --profile ci`
+- `rust`: format, clippy and `cargo nextest run --profile ci` in one shared job
 - `web`: `pnpm install --frozen-lockfile`, `pnpm audit`, `pnpm lint`, `pnpm build`
 - `toml`: `taplo check`
 - `deny`: `cargo deny check`
