@@ -419,7 +419,7 @@ fn check_env() -> Result<()> {
     if !missing.is_empty() {
         bail!(
             "\nMissing required environment variables: {}\n\
-             Copy .env.rarcane to .env and fill in the values.",
+             Copy .env.example to .env and fill in the values.",
             missing.join(", ")
         );
     }

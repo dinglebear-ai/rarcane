@@ -209,9 +209,9 @@ uninstall-hooks:
 gen-token:
     openssl rand -hex 32
 
-# Copy .env.rarcane to .env (safe — won't overwrite an existing .env)
+# Copy .env.example to .env (safe — won't overwrite an existing .env)
 setup:
-    cp -n .env.rarcane .env || echo ".env already exists — skipping"
+    cp -n .env.example .env || echo ".env already exists — skipping"
     @echo "Edit .env and fill in your credentials"
 
 # ── Docker ────────────────────────────────────────────────────────────────────

@@ -5,7 +5,7 @@
 #           Copy it to config.toml and adjust for your deployment.
 #
 #           config.toml holds non-secret defaults. Secrets and URLs go in .env.
-#           See .env.rarcane for the secrets side of the split.
+#           See .env.example for the secrets side of the split.
 #
 # SPLIT PHILOSOPHY:
 #   config.toml → ports, bind addresses, feature flags, timeouts, rate limits,
