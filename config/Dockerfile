@@ -33,11 +33,13 @@ ARG TARGETARCH
 
 # Install build dependencies.
 # pkg-config and libssl-dev are needed for openssl-sys (used by reqwest/lab-auth).
+# No versions here: Debian drops a version as soon as a security fix replaces it,
+# and then the image no longer builds. The base images are pinned by digest.
 # TEMPLATE: Add other system deps your crates need (e.g. libpq-dev for postgres).
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-      pkg-config=1.8.1-1 \
-      libssl-dev=3.0.20-1~deb12u2 && \
+      pkg-config \
+      libssl-dev && \
     rm -rf /var/lib/apt/lists/*
 
 # ── Dependency caching layer ──────────────────────────────────────────────────
@@ -45,8 +47,10 @@ RUN apt-get update && \
 # BuildKit cache the compiled dependencies as a separate layer — subsequent
 # builds that only change src/ skip this expensive step entirely.
 COPY Cargo.toml Cargo.lock ./
-# Strip xtask workspace member — not needed in Docker build context
-RUN sed -i 's/, \"xtask\"//g; s/\"xtask\", //g; s/\"xtask\"//g' Cargo.toml
+# Cargo.lock names every workspace member, so --locked needs xtask's manifest too.
+# Only rarcane is built.
+COPY xtask/Cargo.toml xtask/Cargo.toml
+RUN mkdir xtask/src && echo "fn main() {}" > xtask/src/main.rs
 
 # TEMPLATE: Replace "rarcane" cache IDs with your service name to avoid
 #           sharing cache with other projects on the same build host.
@@ -69,10 +73,10 @@ RUN --mount=type=cache,id=rarcane-cargo-registry-${TARGETARCH},target=/usr/local
 # ── Stage 3: Runtime ──────────────────────────────────────────────────────────
 # Minimal Debian image — no Rust toolchain, no build tools.
 # Only ca-certificates (for TLS) and curl (for HEALTHCHECK).
-# Pinned to bookworm-slim 2026-05-15 — update quarterly with:
+# Pinned to bookworm-slim 2027-01-02 — update quarterly with:
 #   docker pull debian:bookworm-slim
 #   docker inspect --format '{{index .RepoDigests 0}}' debian:bookworm-slim
-FROM debian:bookworm-slim@sha256:7b140f374b289a7c2befc338f42ebe6441b7ea838a042bbd5acbfca6ec875818
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
 
 # Install runtime dependencies:
 #   ca-certificates — TLS certificate verification for outbound HTTPS calls
@@ -82,11 +86,13 @@ FROM debian:bookworm-slim@sha256:7b140f374b289a7c2befc338f42ebe6441b7ea838a042bb
 # TEMPLATE: Add other runtime libraries your binary needs (e.g. libssl1.1 if not
 #           statically linked). Alpine users: replace gosu with su-exec and update
 #           entrypoint.sh accordingly.
+# The upgrade adds the security fixes that came out after the base image.
 RUN apt-get update && \
+    apt-get upgrade -y && \
     apt-get install -y --no-install-recommends \
-      ca-certificates=20230311+deb12u1 \
-      curl=7.88.1-10+deb12u15 \
-      gosu=1.14-1+b10 && \
+      ca-certificates \
+      curl \
+      gosu && \
     rm -rf /var/lib/apt/lists/*
 
 # TEMPLATE: Replace "rarcane" with your binary name in both COPY and target path.
