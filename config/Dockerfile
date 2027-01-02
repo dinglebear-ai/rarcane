@@ -47,8 +47,10 @@ RUN apt-get update && \
 # BuildKit cache the compiled dependencies as a separate layer — subsequent
 # builds that only change src/ skip this expensive step entirely.
 COPY Cargo.toml Cargo.lock ./
-# Strip xtask workspace member — not needed in Docker build context
-RUN sed -i 's/, \"xtask\"//g; s/\"xtask\", //g; s/\"xtask\"//g' Cargo.toml
+# Cargo.lock names every workspace member, so --locked needs xtask's manifest too.
+# Only rarcane is built.
+COPY xtask/Cargo.toml xtask/Cargo.toml
+RUN mkdir xtask/src && echo "fn main() {}" > xtask/src/main.rs
 
 # TEMPLATE: Replace "rarcane" cache IDs with your service name to avoid
 #           sharing cache with other projects on the same build host.
