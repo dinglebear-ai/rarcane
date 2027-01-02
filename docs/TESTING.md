@@ -1,165 +1,70 @@
 ---
-title: "Testing"
+title: "Tests"
 created: "2026-07-30"
-updated: "2026-07-30"
-doc_type: "guide"
-status: "active"
-owner: "rarcane"
-audience:
-  - "contributors"
-  - "agents"
-scope: "template"
-source_of_truth: false
-upstream_refs:
-  - "docs/PATTERNS.md"
-last_reviewed: "2026-05-15"
+updated: "2027-01-02"
 ---
 
-# Testing
+# Tests
 
-The test strategy is layered: parse at the CLI layer, test business/service behavior without a server, then smoke-test live MCP HTTP with mcporter.
-
-## Rust tests
+None of these need an Arcane server:
 
 ```bash
-cargo nextest run
-cargo nextest run --profile ci
-cargo test
-just test-ci
+just verify           # format, Clippy, compile, tests
+just template-check   # the rules for the code, the plugin, the tool contract, scripts
 ```
 
-All repos use `cargo nextest` instead of `cargo test`. Configure in `.config/nextest.toml`:
+Or one at a time:
 
-```toml
-[profile.default]
-fail-fast = false
-
-[profile.ci]
-fail-fast = true
-retries = 2
+```bash
+cargo fmt --check
+cargo clippy -- -D warnings
+cargo test            # or `cargo nextest run`, which GitHub uses
+npm test --prefix packages/arcane-rmcp
 ```
 
-## Key test files
+`cargo test --lib v3_contract` checks the address of every action against
+`tests/arcane-3.6-routes.txt`. [The tests README](../tests/README.md) says what each file
+checks.
 
-| File | Purpose |
-|---|---|
-| `tests/cli_parse.rs` | CLI parser behavior. |
-| `tests/tool_dispatch.rs` | Service/action semantics without live credentials. |
-| `tests/api_routes.rs` | REST and mounted auth route behavior. |
-| `tests/plugin_contract.rs` | Plugin package and hook contracts. |
-| `tests/template_invariants.rs` | Automation/template invariants. |
-| `src/app_tests.rs` | Private service-layer unit tests (sidecar to `app.rs`). |
+## Write a test
 
-## Test sidecars
+- Check the values in the answer. "There was no error" proves nothing about the service.
+- Test as low as you can: the command line in `tests/cli_parse.rs`, the service in
+  `src/app_tests.rs` or `tests/tool_dispatch.rs`, and HTTP only for what is about HTTP.
+- `rarcane::testing::loopback_state()` and `bearer_state(token)` give you a server without
+  real keys. Nothing answers at the address it uses, so a test can't change anything.
+- Tests that need private parts of `src/foo.rs` go in `src/foo_tests.rs`.
 
-All tests that need access to private functions live in `_tests.rs` sidecar files, not inline:
+## Try it against a running server
 
-```rust
-// src/app.rs
-pub struct ArcaneService { ... }
-impl ArcaneService { ... }
-
-#[cfg(test)]
-#[path = "app_tests.rs"]
-mod tests;
-
-// src/app_tests.rs
-use super::*;  // access to private items
-
-#[test]
-fn destructive_gate_blocks_without_confirm() {
-    let svc = ArcaneService::new(stub_client(), false);
-    let err = svc.destructive_gate(false).unwrap_err();
-    assert!(err.to_string().contains("confirm=true"));
-}
-
-#[test]
-fn destructive_gate_allows_with_confirm() {
-    let svc = ArcaneService::new(stub_client(), false);
-    assert!(svc.destructive_gate(true).is_ok());
-}
-```
-
-## Test helpers
-
-`src/lib.rs` exports helpers for integration tests:
-
-```rust
-#[cfg(any(test, feature = "test-support"))]
-pub mod testing {
-    pub fn loopback_state() -> AppState {
-        AppState {
-            config: McpConfig::default(),
-            auth_policy: AuthPolicy::LoopbackDev,
-            service: stub_service(),
-        }
-    }
-
-    fn stub_service() -> ArcaneService {
-        let client = ArcaneClient::new(&ArcaneConfig {
-            url: "http://localhost:1".into(),  // unreachable — never called in unit tests
-            api_key: "test".into(),
-            ..Default::default()
-        }).expect("stub client should build");
-        ArcaneService::new(client, false)
-    }
-}
-```
-
-Use `loopback_state()` in integration tests:
-
-```rust
-// tests/tool_dispatch.rs
-use example_mcp::testing::loopback_state;
-
-#[tokio::test]
-async fn help_returns_help_key() {
-    let state = loopback_state();
-    let result = execute_tool(&state, "rarcane", json!({"action": "help"})).await.unwrap();
-    assert!(result.get("help").is_some());
-    assert!(!result["help"].as_str().unwrap().is_empty());
-}
-```
-
-## Live MCP tests
+`tests/mcporter/test-mcp.sh` uses [mcporter](https://github.com/openclaw/mcporter), a
+command that talks to MCP servers. It only reads. Start rarcane in one window:
 
 ```bash
 just dev
-bash tests/mcporter/test-mcp.sh
-just test-mcporter
 ```
 
-The mcporter harness validates tools and resources against a running server. It logs calls to `/tmp/test-mcp.<timestamp>.log`.
-
-The test script validates:
-- auth rejection when `RARCANE_MCP_TOKEN` is set
-- tool semantic behavior for `status`, `help`, Arcane domains, and MCP-only elicitation workflows
-- MCP resource behavior for `rarcane://schema/mcp-tool`
-
-Use semantic assertions, not liveness-only checks:
+And run the script in another. It looks for port 40060 by itself, so name the right one:
 
 ```bash
-# Bad test — only proves MCP responded
-run_test "server info" "rarcane" '{"action":"status"}'
-
-# Good test — proves the service actually returned real data
-run_test "status has version" "rarcane" '{"action":"status"}' "version"
+RARCANE_MCP_PORT=40110 bash tests/mcporter/test-mcp.sh
 ```
 
-## Template checks
+It checks `status`, `help` and the description of the tools. The check of the description
+fails for now: it still expects the one tool that rarcane used to have. With `RARCANE_MCP_TOKEN` set, it
+also checks that a missing and a wrong password are refused. It writes what it did to
+`/tmp/test-mcp.<time>.log`.
+
+To check only the password of a server on a network:
 
 ```bash
-just template-check
-cargo xtask patterns
-scripts/pre-release-check.sh
+scripts/test-mcp-auth.sh --url http://192.168.1.5:40110/mcp --token <token>
 ```
 
-## Principles
+## Before you commit
 
-- Assert semantic values, not just valid JSON.
-- Assert defaults explicitly.
-- Keep business logic tests below HTTP when possible.
-- Use live mcporter tests for transport/resource/auth integration.
-- A test that checks `is_error: false` only verifies the protocol layer responded — prove the actual data is correct.
+`just install-hooks` adds checks that run at each commit and take about a second: leftover
+merge marks, TOML format, `.env` files and files that are too long. The slow checks run on
+GitHub. `just uninstall-hooks` removes them.
 
-See `docs/PATTERNS.md` §12, §17, §24 for test sidecar, mcporter, and nextest patterns.
+`just --list` shows every recipe.

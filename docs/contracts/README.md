@@ -1,18 +1,17 @@
 # JSON contracts
 
-Machine-readable contracts for template handoff payloads and generated artifacts.
+`scaffold-intent.schema.json` describes the plan that the tool `arcane_scaffold_intent`
+returns. The tool asks what kind of MCP server you want to build, and hands the answers on
+as JSON. The plan is only a plan: it gives nobody permission to change files.
 
-## Scaffold intent
+Two plans as [examples](examples/README.md):
 
-- Schema: `scaffold-intent.schema.json`
-- Examples:
-  - `examples/scaffold-intent-upstream-client.json`
-  - `examples/scaffold-intent-application-platform.json`
-- Spec: `../specs/scaffold-intent-handoff.md`
+- `examples/scaffold-intent-upstream-client.json`
+- `examples/scaffold-intent-application-platform.json`
 
-`rarcane_scaffold_intent` is returned by the MCP-only `scaffold_intent` elicitation action and consumed by the `scaffold-project` skill. The payload is intent only; it is not permission to mutate files.
+The [notes on how it was designed](../specs/scaffold-intent-handoff.md) say more.
 
-Validate with:
+Check the schema and the examples with:
 
 ```bash
 just scaffold-contract-check

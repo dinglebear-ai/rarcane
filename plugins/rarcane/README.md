@@ -1,90 +1,73 @@
 # rarcane plugin
 
-Multi-platform plugin package that connects Claude Code, Codex, and Gemini CLI to the Arcane MCP server.
+Lets Claude Code, Codex or Gemini manage Docker through Arcane. It holds the connection to
+rarcane and a skill that tells the AI how to use it.
 
-## Structure
+## Before you start
 
-```
-plugins/rarcane/
-├── .claude-plugin/
-│   └── plugin.json         # Claude Code manifest
-├── .codex-plugin/
-│   ├── plugin.json         # Codex manifest
-│   └── README.md           # Codex manifest field reference
-├── gemini-extension.json   # Gemini CLI extension manifest
-├── .mcp.json               # Shared MCP server connection config (all three platforms)
-├── bin/
-│   └── rarcane             # Release binary (populate with: just install)
-├── monitors/
-│   └── monitors.json       # Background health monitor (requires Claude Code v2.1.105+)
-└── skills/
-    └── rarcane/
-        └── SKILL.md        # Tool documentation (shared by Claude and Codex)
-```
-
-## Platform manifests
-
-Claude Code discovers `.mcp.json` with the existing `userConfig`-to-environment
-mapping. Codex explicitly loads `mcp.codex.json` with no Claude-specific
-interpolation, using installed configuration instead. Gemini maintains its
-separate HTTP connection. All platforms share the service skill.
-
-Both local MCP definitions use `rarcane mcp` on PATH. Native Apple Silicon
-binaries are supported by the release installer. Plugin manifests stay versionless.
-
-## MCP connection
-
-With Claude, configure API URL and API key using the plugin settings; the
-launcher passes those settings to the binary. For Codex, configure the
-installed binary with its existing environment or `~/.rarcane/.env`.
-The Codex file deliberately contains no credential placeholders:
-
-```json
-{"mcpServers":{"rarcane":{"type":"stdio","command":"rarcane","args":["mcp"]}}}
-```
-
-Use explicit authenticated HTTP configuration for an existing remote service.
-
-## Hooks
-
-This plugin ships **no** Claude Code lifecycle hooks — no `hooks/` directory and
-no `hooks` key in any manifest.
-
-Setup is owned by the binary and run on demand instead of at session start:
+The plugin doesn't contain rarcane. [Install it](../../README.md#install-it) first, and check
+that your terminal finds it:
 
 ```bash
-rarcane setup check                     # audit plugin/runtime setup
-rarcane setup repair                    # apply fixes
-rarcane setup plugin-hook --no-repair   # contract audit, no mutation
+rarcane --version
 ```
 
-The on-demand setup command can read Claude plugin options and returns a structured JSON report. Claude uses its mapped plugin settings; Codex uses existing local configuration.
+You also need the address of your Arcane and an API key from it.
 
-## Monitors
+## Claude Code
 
-**Requires Claude Code v2.1.105+.**
+Turn the plugin on and fill in 2 settings:
 
-`monitors/monitors.json` declares a background `server-health` monitor that starts automatically at session start. It runs `scripts/watch.sh`, which delegates to an installed `rarcane` on PATH, and delivers each stdout line to Claude as a notification whenever the MCP server changes state.
+| Setting | What to fill in |
+|---|---|
+| Arcane API URL | The address of your Arcane, such as `https://arcane.example.com` |
+| Arcane API key | The key you made in Arcane |
 
-The monitor emits only on state transitions — Claude is not notified while the server is stable. Three states:
+Claude Code then starts rarcane by itself and passes these on. The other settings are for a
+server that runs by itself, so leave them as they are.
 
-- `UP` — `/health` returned 2xx
-- `DOWN` — connection refused / timeout
-- `DEGRADED(HTTP N)` — non-2xx HTTP response
+## Codex
 
-The plugin does not ship or install a binary. Install `rarcane` separately before
-enabling the monitor.
+Codex starts rarcane by itself too, but asks for no settings. Put them in
+`~/.rarcane/.env`:
 
-Disabling the plugin mid-session does not stop an already-running monitor; it stops when the session ends.
+```bash
+RARCANE_API_URL=https://arcane.example.com
+RARCANE_API_KEY=your-arcane-api-key
+```
 
-## Skills
+## Gemini
 
-`skills/rarcane/SKILL.md` is the three-tier structured documentation for the `rarcane` MCP tool. The AI reads Tier 1 for quick lookups, Tier 2 for parameter details, Tier 3 for multi-step workflows.
+Gemini connects to a server that is already running. Start one with `rarcane serve`, and fill
+in:
 
-## Packaging checklist
+| Setting | What to fill in |
+|---|---|
+| `server_url` | The address of the server, without `/mcp`. Normally `http://localhost:40110` |
+| `api_token` | The password of the server (`RARCANE_MCP_TOKEN`), if it has one |
 
-1. Confirm the plugin does not rely on a bundled `rarcane` binary.
-2. Confirm `rarcane` is installed separately when testing runtime setup.
-3. Run `cargo test --test plugin_contract`.
-4. Verify all manifests still omit explicit `version` fields.
-5. Install through the target marketplace or local plugin path.
+## Check that it works
+
+Ask "Is rarcane set up?", or run:
+
+```bash
+rarcane setup check
+rarcane doctor
+```
+
+`rarcane setup repair` makes the folder and a settings file if they are missing. Nothing runs
+by itself when a session starts.
+
+## Messages about the server
+
+In Claude Code 2.1.105 or newer, the plugin looks every 15 seconds whether a server answers
+on `http://localhost:40110`. Claude gets a message only when something changes:
+
+| Message | What it means |
+|---|---|
+| `UP` | The server answers |
+| `DOWN` | Nothing answers. This is normal if you don't run `rarcane serve` |
+| `DEGRADED(HTTP N)` | The server answers with an error |
+
+This is only about a server that runs by itself. The one that Claude Code starts works
+without it.

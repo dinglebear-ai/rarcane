@@ -2,7 +2,7 @@
   "name": "@dinglebear/rarcane",
   "version": "0.5.0",
   "license": "AGPL-3.0-only",
-  "description": "Arcane Docker and Compose management over MCP and CLI with authenticated stdio and HTTP.",
+  "description": "Lets your AI app manage your Docker containers and Compose projects through Arcane.",
   "homepage": "https://rarcane.dinglebear.ai",
   "repository": {
     "type": "git",
