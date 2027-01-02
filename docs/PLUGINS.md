@@ -105,7 +105,7 @@ Responsibilities:
 - describes the interface shown in Codex UI
 - declares read/write capabilities
 - provides rarcane prompts
-- provides branding fields such as `brandColor`, `composerIcon`, and `logo`
+- provides branding fields: `brandColor`, and `composerIcon` and `logo`, which both point to `plugins/rarcane/assets/icon.png`
 
 Codex does not use Claude lifecycle hooks. Its manifest should still point to the same MCP server and shared skills so behavior stays aligned with Claude Code.
 
