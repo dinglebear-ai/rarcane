@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
                Format: ## [X.Y.Z] — YYYY-MM-DD
                Use Added / Changed / Deprecated / Removed / Fixed / Security headers. -->
 
+## [0.6.0](https://github.com/dinglebear-ai/rarcane/compare/v0.5.0...v0.6.0) (2027-01-02)
+
+
+### Added
+
+* add a logo, tool icons and store pictures ([#65](https://github.com/dinglebear-ai/rarcane/issues/65)) ([0d4119b](https://github.com/dinglebear-ai/rarcane/commit/0d4119b99d430b91ec4497d5baa96de6a62764f8))
+
+
+### Fixed
+
+* build the Docker image again, and wait longer for npm ([#71](https://github.com/dinglebear-ai/rarcane/issues/71)) ([0a04702](https://github.com/dinglebear-ai/rarcane/commit/0a047024b5a9687497cfe53583386b50d09046bf))
+* let the Docker files start, and keep your settings in setup repair ([#69](https://github.com/dinglebear-ai/rarcane/issues/69)) ([34dedcd](https://github.com/dinglebear-ai/rarcane/commit/34dedcdf90ef42c62277b1900052eb5c126aaf3a))
+* **release:** accept native Windows checksum binary marker ([#64](https://github.com/dinglebear-ai/rarcane/issues/64)) ([acae50c](https://github.com/dinglebear-ai/rarcane/commit/acae50ccfe45372aa2ae5d426118c075d1052981))
+
 ## [Unreleased]
 
 ### Fixed
