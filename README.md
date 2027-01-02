@@ -1,6 +1,6 @@
 # arcane-rmcp
 
-Arcane Docker and Compose management over MCP and CLI with authenticated stdio and HTTP.
+Manage Arcane Docker environments, Compose projects, containers, images and volumes via MCP and CLI.
 
 It exposes 144 individually named MCP operations plus the `rarcane` CLI. Agents can inspect
 Arcane environments, manage compose projects, containers, images, networks,
@@ -20,6 +20,13 @@ loopback dev mode, static bearer tokens, and Google OAuth through `lab-auth`.
 **Not for:** replacing Arcane, bypassing Docker or Arcane authorization,
 running arbitrary shell commands, storing registry or Git credentials,
 multi-tenant isolation, or passing Arcane API keys through MCP tool arguments.
+
+MCP initialization advertises the server title, description and operating instructions.
+Use the named operations and inspect their schemas; scoped HTTP permissions and
+confirmation requirements are unchanged. The initialize response does not confer
+additional permissions. Tool annotations mark GET operations without a write
+scope as read-only; non-GET operations are conservatively marked as potentially
+state-changing even when a read scope suffices.
 
 ## Contents
 
@@ -265,6 +272,13 @@ Each supported action/subaction is advertised as its own tool, named `arcane_<do
 | `backup` | `history`, `stats` | read |
 | `updater` | `status`, `overview`, `history` | read |
 | `swarm` | `status`, `nodes`, `node`, `node-tasks`, `services`, `service-tasks`, `stacks`, `stack`, `stack-tasks`, `stack-services`, `tasks` | read |
+
+Named MCP tools advertise an operation-specific output schema and return
+`structuredContent` with `operation`, `data` and `truncated`. Local bridge
+operations have typed result fields; remote results preserve Arcane's normalized
+JSON without inventing a fixed response shape. When the structured response
+would exceed the existing byte budget, `truncated` is true and `data` is null.
+The original text result and legacy `arcane` call remain compatible.
 
 ### Arcane API versions
 

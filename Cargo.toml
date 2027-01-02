@@ -65,7 +65,7 @@ repository.workspace = true
 publish = false
 categories = ["command-line-utilities", "api-bindings", "virtualization", "development-tools"]
 keywords = ["mcp", "arcane", "docker", "containers", "rmcp"]
-description = "Arcane Docker and Compose management over MCP and CLI with authenticated stdio and HTTP."
+description = "Manage Arcane Docker environments, Compose projects, containers, images and volumes via MCP and CLI."
 autobins = false
 
 [[bin]]

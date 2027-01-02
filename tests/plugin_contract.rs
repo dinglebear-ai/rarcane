@@ -572,5 +572,24 @@ fn claude_settings_boot_the_installed_stdio_binary_without_local_credentials() {
     assert!(output.status.success(), "fixture MCP initialize failed");
     let initialized: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert!(initialized["result"]["capabilities"]["tools"].is_object());
+    let registry: Value = serde_json::from_str(include_str!("../server.json")).unwrap();
+    let info = &initialized["result"]["serverInfo"];
+    assert_eq!(info["title"], registry["title"]);
+    assert_eq!(info["description"], registry["description"]);
+    let instructions = initialized["result"]["instructions"].as_str().unwrap();
+    for expected in [
+        "arcane_status",
+        "arcane_environment_list",
+        "rarcane:read",
+        "rarcane:write",
+        "params.confirm=true",
+        "legacy API mode",
+        "API credentials",
+    ] {
+        assert!(
+            instructions.contains(expected),
+            "Missing guidance: {expected}"
+        );
+    }
     assert!(!String::from_utf8_lossy(&output.stdout).contains("fixture-only-key"));
 }
