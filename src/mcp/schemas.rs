@@ -186,12 +186,67 @@ fn operation_schema(spec: &ActionSpec) -> Value {
         "name": operation_name(spec),
         "description": description,
         "inputSchema": input,
+        "outputSchema": output_schema(spec),
         "annotations": {
             "readOnlyHint": read_only,
             "destructiveHint": !read_only,
             "idempotentHint": read_only,
             "openWorldHint": !spec.path.is_empty()
         }
+    })
+}
+
+fn output_schema(spec: &ActionSpec) -> Value {
+    let data = match spec.action {
+        "status" => json!({
+            "type":"object", "required":["status","server","upstream"],
+            "additionalProperties":false,
+            "properties":{"status":{"const":"ok"},"server":{"const":"rarcane"},"upstream":{"const":"arcane"}}
+        }),
+        "help" => json!({
+            "type":"object", "required":["tool","summary","actions"],
+            "additionalProperties":false,
+            "properties":{"tool":{"const":"arcane"},"summary":{"type":"object","required":["tool","actions","usage"],"additionalProperties":false,"properties":{"tool":{"const":"arcane"},"actions":{"type":"array","items":{"type":"string"}},"usage":{"type":"string"}}},
+                "actions":{"type":"array","items":{"type":"object",
+                    "required":["action","subaction","transport","scope","destructive","requiresEnvId","requiresId","requiresParams","requiresV3"],
+                    "additionalProperties":false,
+                    "properties":{"action":{"type":"string"},"subaction":{"type":["string","null"]},
+                        "transport":{"enum":["any","mcp-only"]},"scope":{"type":["string","null"]},
+                        "destructive":{"type":"boolean"},"requiresEnvId":{"type":"boolean"},
+                        "requiresId":{"type":["string","null"]},"requiresParams":{"type":"array","items":{"type":"string"}},
+                        "requiresV3":{"type":"boolean"}}}}}
+        }),
+        "elicit_name" => json!({
+            "type":"object","additionalProperties":false,
+            "anyOf":[{"required":["greeting"]},{"required":["fallback_greeting"]}],
+            "properties":{"greeting":{"type":"string"},"note":{"type":"string"},"name":{"type":"string"},
+                "message":{"type":"string"},"hint":{"type":"string"},"fallback_greeting":{"type":"string"}}
+        }),
+        "scaffold_intent" => json!({
+            "type":"object","required":["kind","schema_version"],
+            "anyOf":[{"required":["status","message"]},
+                {"required":["server_category","required_surfaces","project","upstream","runtime","mcp_primitives","deployment","plugins","publish_mcp","crawl_docs","handoff","policy"]}],
+            "properties":{"kind":{"const":"rarcane_scaffold_intent"},"schema_version":{"const":1},
+                "status":{"type":"string"},"message":{"type":"string"},
+                "server_category":{"type":"string"},"required_surfaces":{"type":"array","items":{"type":"string"}},
+                "project":{"type":"object"},"upstream":{"type":"object"},"runtime":{"type":"object"},
+                "mcp_primitives":{"type":"array","items":{"type":"string"}},"deployment":{"type":"string"},
+                "plugins":{"type":"array","items":{"type":"string"}},"publish_mcp":{"type":"boolean"},
+                "crawl_docs":{"type":"object"},"handoff":{"type":"object"},"policy":{"type":"object"}}
+        }),
+        _ => json!({
+            "type":["object","array","string","number","boolean","null"],
+            "description":format!("Normalized Arcane response for {} {}. The upstream version determines its fields; no body is null; completed progress streams are arrays.", spec.method, spec.path)
+        }),
+    };
+    json!({
+        "type":"object","additionalProperties":false,
+        "required":["operation","data","truncated"],
+        "properties":{"operation":{"const":operation_name(spec)},
+            "data":{"description":"Complete normalized result when truncated is false; null when the response budget was exceeded."},
+            "truncated":{"type":"boolean"}},
+        "oneOf":[{"properties":{"truncated":{"const":false},"data":data}},
+            {"properties":{"truncated":{"const":true},"data":{"type":"null"}}}]
     })
 }
 

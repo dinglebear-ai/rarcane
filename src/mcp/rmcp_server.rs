@@ -124,7 +124,7 @@ impl ServerHandler for ArcaneRmcpServer {
                     elapsed_ms = started.elapsed().as_millis(),
                     "MCP tool execution completed"
                 );
-                tool_result_from_json(result).map(Into::into)
+                tool_result_from_json(&tool_name, result).map(Into::into)
             }
             Err(error) if crate::actions::is_validation_error(&error) => {
                 tracing::warn!(
@@ -279,6 +279,11 @@ fn rmcp_tool_from_json(value: Value) -> Result<Tool, ErrorData> {
         description,
         Arc::new(input_schema),
     );
+    tool.output_schema = value
+        .get("outputSchema")
+        .and_then(Value::as_object)
+        .cloned()
+        .map(Arc::new);
     tool.annotations = value
         .get("annotations")
         .cloned()
@@ -288,12 +293,25 @@ fn rmcp_tool_from_json(value: Value) -> Result<Tool, ErrorData> {
     Ok(tool)
 }
 
-fn tool_result_from_json(value: Value) -> Result<CallToolResult, ErrorData> {
-    // Compact JSON (not pretty) recovers ~30-40% of the 40 KB token budget.
+fn tool_result_from_json(operation: &str, value: Value) -> Result<CallToolResult, ErrorData> {
+    // Legacy text format and original cap are preserved. For named tools, expose
+    // a separate structured object without bypassing the same size budget.
     let text = serde_json::to_string(&value)
         .map_err(|e| ErrorData::internal_error(format!("serialization error: {e}"), None))?;
-    let text = token_limit::truncate_if_needed(&text);
-    Ok(CallToolResult::success(vec![ContentBlock::text(text)]))
+    let mut result = CallToolResult::success(vec![ContentBlock::text(
+        token_limit::truncate_if_needed(&text),
+    )]);
+    if operation != "arcane" {
+        let complete = serde_json::json!({"operation":operation,"data":value,"truncated":false});
+        let encoded = serde_json::to_vec(&complete)
+            .map_err(|e| ErrorData::internal_error(format!("serialization error: {e}"), None))?;
+        result.structured_content = Some(if encoded.len() <= token_limit::MAX_RESPONSE_BYTES {
+            complete
+        } else {
+            serde_json::json!({"operation":operation,"data":null,"truncated":true})
+        });
+    }
+    Ok(result)
 }
 
 fn reject_unknown_action_before_scope(action: &str) -> Result<(), ErrorData> {

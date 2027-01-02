@@ -273,6 +273,13 @@ Each supported action/subaction is advertised as its own tool, named `arcane_<do
 | `updater` | `status`, `overview`, `history` | read |
 | `swarm` | `status`, `nodes`, `node`, `node-tasks`, `services`, `service-tasks`, `stacks`, `stack`, `stack-tasks`, `stack-services`, `tasks` | read |
 
+Named MCP tools advertise an operation-specific output schema and return
+`structuredContent` with `operation`, `data` and `truncated`. Local bridge
+operations have typed result fields; remote results preserve Arcane's normalized
+JSON without inventing a fixed response shape. When the structured response
+would exceed the existing byte budget, `truncated` is true and `data` is null.
+The original text result and legacy `arcane` call remain compatible.
+
 ### Arcane API versions
 
 Default routing targets [Arcane 3.6.0](https://github.com/getarcaneapp/arcane/tree/v3.6.0/backend/internal).
