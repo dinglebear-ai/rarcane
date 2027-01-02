@@ -36,7 +36,7 @@ Three workflows cover CI, Docker publishing, and releases:
 Runs on push/PR to main:
 - `rust`: format, MSRV `cargo check` and test build, `cargo clippy` with warnings denied,
   and `cargo nextest run --profile ci`, in one job to save Rust runner time
-- `toml`: `taplo check`
+- `toml`: `taplo check` and `taplo fmt --check`
 - `template`: generated docs, plugin layout and coupled files
 - `audit`: `cargo deny check`
 - `npm`: launcher tests and package contents
@@ -141,7 +141,7 @@ All repos require `taplo` for TOML formatting:
 
 ```bash
 taplo format     # format
-taplo check      # CI check
+taplo check && taplo fmt --check  # CI check
 ```
 
 Install: `cargo install taplo-cli` or `mise use taplo`.

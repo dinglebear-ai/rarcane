@@ -1373,7 +1373,7 @@ check-toml:
     taplo check
 ```
 
-CI runs `taplo check` on all PRs. Install: `cargo install taplo-cli` or `mise use taplo`.
+CI runs `taplo check` and `taplo fmt --check` on all PRs. Install: `cargo install taplo-cli` or `mise use taplo`.
 
 ---
 
@@ -1416,7 +1416,7 @@ Every repo has three workflows:
 Runs on push/PR to main:
 - `rust`: format, clippy and `cargo nextest run --profile ci` in one shared job
 - `web`: `pnpm install --frozen-lockfile`, `pnpm audit`, `pnpm lint`, `pnpm build`
-- `toml`: `taplo check`
+- `toml`: `taplo check` and `taplo fmt --check`
 - `deny`: `cargo deny check`
 - `gitleaks`: secret scanning
 
