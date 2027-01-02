@@ -6,19 +6,6 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
-    inputs:
-      recover_tag:
-        description: "Existing draft tag to recover (leave all recovery fields blank for normal release-please)"
-        type: string
-        required: false
-      recover_source_ref:
-        description: "Original immutable build commit SHA"
-        type: string
-        required: false
-      recover_release_id:
-        description: "Exact numeric GitHub draft release ID containing the verified assets"
-        type: string
-        required: false
 
 permissions:
   contents: read
@@ -29,7 +16,7 @@ concurrency:
 
 jobs:
   release-please:
-    if: ${{ github.event.workflow_run.conclusion == 'success' || (github.event_name == 'workflow_dispatch' && inputs.recover_tag == '' && inputs.recover_source_ref == '' && inputs.recover_release_id == '') }}
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ci-pool-ops
     timeout-minutes: 15
     outputs:
@@ -67,33 +54,45 @@ jobs:
           [[ "$UPLOAD_URL" == "$prefix"* && "$release_id" =~ ^[0-9]+$ && "$rest" == "$release_id/assets"* ]]
           echo "release_id=$release_id" >> "$GITHUB_OUTPUT"
 
-  publish:
+  # npm trusts the workflow that starts a run, so release.yml is started as a
+  # run of its own instead of being called from here.
+  start-release:
     needs: release-please
     if: needs.release-please.outputs.release_created == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     permissions:
-      contents: write
-      id-token: write
-      attestations: write
-    uses: ./.github/workflows/release.yml
-    with:
-      tag_name: ${{ needs.release-please.outputs.tag_name }}
-      source_ref: ${{ needs.release-please.outputs.source_ref }}
-      release_id: ${{ needs.release-please.outputs.release_id }}
-    secrets:
-      RELEASE_PLEASE_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
-
-  # Keep the same caller for npm trusted publishing, including manual recovery.
-  recover:
-    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.recover_tag != '' || inputs.recover_source_ref != '' || inputs.recover_release_id != '') }}
-    permissions:
-      contents: write
-      id-token: write
-      attestations: write
-    uses: ./.github/workflows/release.yml
-    with:
-      tag_name: ${{ inputs.recover_tag }}
-      source_ref: ${{ inputs.recover_source_ref }}
-      release_id: ${{ inputs.recover_release_id }}
-      recover_draft: true
-    secrets:
-      RELEASE_PLEASE_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+      actions: write
+    steps:
+      # A run started from the tag always builds this commit, also when main has
+      # moved on while this job waited.
+      - name: Make the release tag at the exact commit
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          TAG_NAME: ${{ needs.release-please.outputs.tag_name }}
+          SOURCE_REF: ${{ needs.release-please.outputs.source_ref }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$TAG_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ && "$SOURCE_REF" =~ ^[0-9a-f]{40}$ ]]
+          # matching-refs answers with an empty list when there is no such tag.
+          existing=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG_NAME" \
+            | jq -r --arg ref "refs/tags/$TAG_NAME" '.[] | select(.ref == $ref) | .object.sha')
+          if [[ -z "$existing" ]]; then
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG_NAME" -f sha="$SOURCE_REF" >/dev/null
+          elif [[ "$existing" != "$SOURCE_REF" ]]; then
+            echo "::error::$TAG_NAME already points at $existing, not at $SOURCE_REF. Never move it; make a new version."
+            exit 1
+          fi
+      - name: Start release.yml for the new draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ needs.release-please.outputs.tag_name }}
+          SOURCE_REF: ${{ needs.release-please.outputs.source_ref }}
+          RELEASE_ID: ${{ needs.release-please.outputs.release_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG_NAME" \
+            -f tag_name="$TAG_NAME" -f source_ref="$SOURCE_REF" \
+            -f release_id="$RELEASE_ID" -f recover_draft=false

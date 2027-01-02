@@ -13,11 +13,11 @@ const release = fs.readFileSync(path.join(root, ".github/workflows/release.yml")
 const caller = fs.readFileSync(path.join(root, ".github/workflows/release-please.yml"), "utf8");
 const SHA = "39f6e01498ac464a4838282883fdee5469df9c4e";
 
-function stepCode(name, marker = `      - name: ${name}\n`) {
-  const start = release.indexOf(marker);
+function stepCode(name, marker = `      - name: ${name}\n`, source = release) {
+  const start = source.indexOf(marker);
   assert.ok(start >= 0, `missing step ${name}`);
-  const next = release.indexOf("\n      - ", start + marker.length);
-  const step = release.slice(start, next < 0 ? undefined : next);
+  const next = source.indexOf("\n      - ", start + marker.length);
+  const step = source.slice(start, next < 0 ? undefined : next);
   const run = step.indexOf("        run: |\n");
   assert.ok(run >= 0);
   const lines = step.slice(run + "        run: |\n".length).split("\n");
@@ -48,11 +48,14 @@ function withFixture(fn) {
   }
 }
 
-test("automatic and manual recovery keep the release-please.yml trusted caller and never use npm tokens", () => {
-  assert.match(caller, /recover:\n[\s\S]*uses: \.\/.github\/workflows\/release.yml[\s\S]*recover_draft: true/);
-  assert.match(caller, /release_id: \$\{\{ needs.release-please.outputs.release_id \}\}/);
+test("release.yml is always started as its own run, which npm trusts, and never uses npm tokens", () => {
+  assert.match(caller, /gh workflow run release\.yml --repo "\$GITHUB_REPOSITORY" --ref "\$TAG_NAME"/);
+  assert.match(caller, /-f release_id="\$RELEASE_ID" -f recover_draft=false/);
+  assert.match(caller, /RELEASE_ID: \$\{\{ needs.release-please.outputs.release_id \}\}/);
+  assert.doesNotMatch(caller, /uses: \.\/|recover_tag|id-token: write/);
   assert.match(caller, /steps.release.outputs.upload_url/);
-  assert.doesNotMatch(release, /workflow_dispatch:/);
+  assert.match(release, /\non:\n  workflow_dispatch:\n/);
+  assert.doesNotMatch(release, /workflow_call:/);
   assert.doesNotMatch(release, /NPM_TOKEN|NODE_AUTH_TOKEN|npm whoami|softprops\/action-gh-release/);
   assert.match(release, /npm install --global --ignore-scripts npm@11\.21\.3/);
   assert.match(release, /node-version: 24/);
@@ -191,5 +194,37 @@ test("normal release requires the OIDC workflow revision to equal its source; re
     assert.notEqual(rejected.status, 0);
     assert.match(rejected.stdout, /stop before building/);
     assert.equal(run(step, { ...advanced, RECOVER_DRAFT:"true" }).status,0);
+    assert.equal(run(step, { ...env, GITHUB_REF:"refs/tags/v0.5.0" }).status, 0);
+    for (const ref of ["refs/tags/v0.4.9", "refs/heads/other", "refs/heads/v0.5.0"]) {
+      assert.notEqual(run(step, { ...env, GITHUB_REF:ref }).status, 0, ref);
+    }
+  });
+});
+
+test("the release tag is made once at the exact commit, kept when right, and never moved", () => {
+  withFixture(({ dir, executable, run }) => {
+    executable("gh", `
+      case "$2" in
+        */git/matching-refs/tags/v0.5.0)
+          [[ "$MODE" != "network" ]] || exit 1
+          other='{"ref":"refs/tags/v0.5.0-rc.1","object":{"sha":"other"}}'
+          case "$MODE" in
+            right) printf '[%s,{"ref":"refs/tags/v0.5.0","object":{"sha":"%s"}}]' "$other" "$SOURCE_REF" ;;
+            moved) printf '[{"ref":"refs/tags/v0.5.0","object":{"sha":"other"}}]' ;;
+            *) printf '[%s]' "$other" ;;
+          esac ;;
+        */git/refs) [[ "$*" == *"ref=refs/tags/$TAG_NAME"* && "$*" == *"sha=$SOURCE_REF"* ]]; touch created ;;
+        *) exit 10 ;;
+      esac`);
+    const step = stepCode("Make the release tag at the exact commit", undefined, caller);
+    const created = path.join(dir, "created");
+    for (const mode of ["moved", "network", "right"]) {
+      const result = run(step, { MODE: mode });
+      assert.equal(result.status === 0, mode === "right", `${mode}: ${result.stderr}`);
+      assert.ok(!fs.existsSync(created), `${mode} must not make a tag`);
+    }
+    const result = run(step);
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(fs.existsSync(created));
   });
 });

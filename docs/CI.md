@@ -29,7 +29,7 @@ The files are in `.github/workflows/`. Most are short, and use the shared ones i
 | `codeql.yml` | `main`, and every Wednesday | Looks for security problems |
 | `dependabot-auto-merge.yml` | Pull requests of Dependabot | Merges small updates once the checks are green |
 | `release-please.yml` | After `ci.yml` on `main` | Keeps a release pull request ready, and starts a release once it is merged |
-| `release.yml` | Called by `release-please.yml` | Builds rarcane for Linux, Windows and Mac, and publishes the npm package |
+| `release.yml` | Started by `release-please.yml`, or by hand to repair a release | Builds rarcane for Linux, Windows and Mac, and publishes the npm package |
 | `docker-publish.yml` | A release is published | Builds, scans and publishes the Docker image |
 | `mcp-registry.yml` | A release is published | Updates the [MCP registry](MCP-REGISTRY-PUBLISH-GUIDE.md) |
 
@@ -54,15 +54,14 @@ A file of more than 512,000 bytes fails too, unless it is in
 release-please writes `CHANGELOG.md` from the titles of merged pull requests, and collects the
 changes in a pull request with the new version. Merging that does the rest:
 
-1. release-please makes a draft release.
+1. release-please makes a draft release and its tag, and starts `release.yml` from that tag.
 2. `release.yml` builds the programs, signs off where they came from, and adds them to the
    draft with their checksums.
 3. It checks those files again and publishes the npm package.
 4. It publishes the draft. That starts the Docker image and the MCP registry.
 
-Leave `main` alone between merging that pull request and the start of `release.yml`. If
-`main` has moved on, the build stops, because GitHub would record the wrong commit as its
-source. Then make a new version. Never move a tag or reset `main`.
+The tag is made in step 1, so the build always uses the commit of the release, also when
+`main` has moved on. Never move a tag or reset `main`.
 
 Each release has these files, each with a `.sha256` beside it:
 
@@ -82,14 +81,17 @@ If the files are on the draft but npm failed, don't build again. Find the number
 draft, the full commit and the tag, and run:
 
 ```bash
-gh workflow run release-please.yml --repo dinglebear-ai/rarcane --ref main \
-  -f recover_tag=vX.Y.Z -f recover_source_ref=FULL_SOURCE_SHA \
-  -f recover_release_id=NUMERIC_DRAFT_ID
+gh workflow run release.yml --repo dinglebear-ai/rarcane --ref main \
+  -f tag_name=vX.Y.Z -f source_ref=FULL_SOURCE_SHA \
+  -f release_id=NUMERIC_DRAFT_ID -f recover_draft=true
 ```
 
 It uses the files on the draft, checks where they came from, and publishes the npm package
 if that version isn't out yet. It stops if a tag has moved, a file has changed or the version
 doesn't match. Don't make a second draft, and don't point the tag at a later commit.
+
+If the files aren't on the draft yet, open the run that failed on GitHub and choose
+**Re-run failed jobs**. That works for `release-please.yml` and for `release.yml`.
 
 ## Publishing to npm
 
@@ -101,7 +103,10 @@ No npm password is stored anywhere. npm trusts this repo through
 |---|---|
 | Organization | `dinglebear-ai` |
 | Repository | `rarcane` |
-| Workflow | `release-please.yml`, because it calls `release.yml` |
+| Workflow | `release.yml` |
 | Environment | Empty |
+
+npm looks at the workflow that starts the run. So `release-please.yml` starts `release.yml` as
+a run of its own, and no other workflow may call it.
 
 The drafts need the secret `RELEASE_PLEASE_TOKEN` in this repo.
