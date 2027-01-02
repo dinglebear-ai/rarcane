@@ -44,14 +44,13 @@ command that talks to MCP servers. It only reads. Start rarcane in one window:
 just dev
 ```
 
-And run the script in another. It looks for port 40060 by itself, so name the right one:
+And run the script in another:
 
 ```bash
-RARCANE_MCP_PORT=40110 bash tests/mcporter/test-mcp.sh
+bash tests/mcporter/test-mcp.sh
 ```
 
-It checks `status`, `help` and the description of the tools. The check of the description
-fails for now: it still expects the one tool that rarcane used to have. With `RARCANE_MCP_TOKEN` set, it
+It checks `status`, `help` and the description of the tools. With `RARCANE_MCP_TOKEN` set, it
 also checks that a missing and a wrong password are refused. It writes what it did to
 `/tmp/test-mcp.<time>.log`.
 

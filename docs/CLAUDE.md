@@ -58,19 +58,15 @@ Do not treat seed transcripts or conversation context as sufficient evidence for
 
 ## Naming
 
-- The binary and template identifiers use `rarcane` / `Arcane` / `RARCANE_` as placeholders. These are renamed when the template is adapted.
-- The pattern family is `rmcp-server`. Member servers include `lab`, `axon_rust`, `syslog-mcp`, `rustify`, `rustifi`, `apprise-mcp`, `rustscale`, `unrust`, and this template.
+- The binary is `rarcane`, the types start with `Arcane`, and environment variables with `RARCANE_`.
+- The pattern family is `rmcp-server`. Member servers include `lab`, `axon_rust`, `syslog-mcp`, `rustify`, `rustifi`, `apprise-mcp`, `rustscale`, `unrust`, and rarcane.
 - Do not rewrite captured reference snapshots or upstream repopacks to match current naming. Those files preserve provenance.
 
 ---
 
-## Template Adaptation
+## Shared rules
 
-This repo is a template. Every doc in this directory contains `TEMPLATE:` markers where values must be changed when the template is adapted for a real service. When editing docs:
-
-- Keep template markers in place unless you are explicitly adapting the template, not just editing it.
-- Do not remove the `TEMPLATE:` sections from `PATTERNS.md` — they govern the entire family.
-- The `PATTERNS.md` patterns are normative across all family members. Deviation requires an explicit decision recorded in that repo.
+`PATTERNS.md` holds rarcane's own rules. The rules that all servers share, with their `TEMPLATE:` sections, live in [soma](https://github.com/dinglebear-ai/soma/blob/main/docs/PATTERNS.md). Change them there, not here.
 
 ---
 

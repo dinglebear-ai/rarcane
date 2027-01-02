@@ -16,8 +16,7 @@ only you use rarcane, on one computer, you don't need it: use `rarcane mcp`.
    `https://rarcane.example.com`.
 2. Create an OAuth client at Google, of the type "Web application". Register exactly the
    return address that rarcane uses: your address followed by `/auth/google/callback`.
-3. Set these as environment variables or in `~/.rarcane/.env`. In `config.toml` they don't
-   work at the moment:
+3. Set these as environment variables or in `~/.rarcane/.env`:
 
    ```bash
    RARCANE_MCP_HOST=0.0.0.0
@@ -31,16 +30,9 @@ only you use rarcane, on one computer, you don't need it: use `rarcane mcp`.
 
    Make the last one with `openssl rand -hex 32`. Store it with your secrets and don't
    change it later.
-4. Choose where sign-ins are kept. The default is the folder `~/.labby`, which other
-   Dinglebear servers use too. Give rarcane its own files:
-
-   ```bash
-   RARCANE_MCP_AUTH_SQLITE_PATH=/home/you/.rarcane/auth.db
-   RARCANE_MCP_AUTH_KEY_PATH=/home/you/.rarcane/auth-jwt.pem
-   ```
-
-   In a container, use `/data/auth.db` and `/data/auth-jwt.pem`. Keep both files when you
-   update, or everyone has to sign in again.
+4. Keep `auth.db` and `auth-jwt.pem` in `~/.rarcane`, or `/data` in a container, when you
+   update. Without them, everyone has to sign in again. Versions up to 0.5.0 keep them in
+   `~/.labby`, and files that are already there stay in use.
 5. Start `rarcane serve` and connect a test app before you rely on it.
 
 With `RARCANE_MCP_HOST=127.0.0.1` there is no sign-in, and everyone who reaches rarcane gets

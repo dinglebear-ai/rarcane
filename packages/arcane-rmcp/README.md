@@ -216,7 +216,7 @@ watcher that tells it when a rarcane server goes down. It needs `rarcane` on you
 
 From a copy of this repo, `claude --plugin-dir ./plugins/rarcane` starts Claude Code with
 it. Use the plugin or add the server by hand, not both, or you get every tool twice. The
-[plugin's README](plugins/rarcane/README.md) has more.
+[plugin's README](https://github.com/dinglebear-ai/rarcane/blob/main/plugins/rarcane/README.md) has more.
 
 ### Without an app
 
@@ -272,7 +272,7 @@ else goes in `params`:
 {"name":"arcane_container_list","arguments":{"envId":"<id>","params":{"status":"running","limit":10}}}
 ```
 
-Each tool tells your app what it accepts. [Every tool](docs/API.md) lists what each one
+Each tool tells your app what it accepts. [Every tool](https://github.com/dinglebear-ai/rarcane/blob/main/docs/API.md) lists what each one
 needs, and which ones need Arcane 3.
 
 ### Say yes to a change
@@ -327,10 +327,9 @@ rarcane setup plugin-hook [--no-repair]
 The actions are those in [the table above](#what-it-can-do). The answers are JSON.
 `rarcane` without a command starts the server too. Don't put passwords in `--params-json`.
 
-`setup repair` writes `~/.rarcane/.env` from scratch. It keeps the address and key of
-Arcane, where rarcane listens, the password and the sign-in settings. It drops every other
-line, such as `RARCANE_LEGACY_API` and `RARCANE_MCP_ALLOWED_HOSTS`, so copy the file first
-if you changed it.
+`setup repair` changes only its own settings in `~/.rarcane/.env`: the address and key of
+Arcane, where rarcane listens, the password and the sign-in settings. It leaves your other
+lines alone.
 
 `setup plugin-hook` is left from an older plugin. It copies rarcane into `~/.local/bin`,
 runs the check, and repairs if that is needed. With `--no-repair` it copies and only looks.
@@ -343,7 +342,7 @@ that is already set wins over that file.
 
 Settings can also go in `~/.rarcane/config.toml`, or a `config.toml` in the folder you start
 rarcane from. Environment variables and the `.env` file win over it. See
-[`config.example.toml`](config.example.toml) and [the settings page](docs/CONFIG.md).
+[`config.example.toml`](https://github.com/dinglebear-ai/rarcane/blob/main/config.example.toml) and [the settings page](https://github.com/dinglebear-ai/rarcane/blob/main/docs/CONFIG.md).
 
 ### Arcane
 
@@ -373,7 +372,7 @@ These matter when you run `rarcane serve`.
 
 ### Sign-in with Google
 
-These matter when you set `RARCANE_MCP_AUTH_MODE=oauth`. The [sign-in page](docs/AUTH.md)
+These matter when you set `RARCANE_MCP_AUTH_MODE=oauth`. The [sign-in page](https://github.com/dinglebear-ai/rarcane/blob/main/docs/AUTH.md)
 has the steps and more settings.
 
 | Setting | Default | What it is |
@@ -384,8 +383,8 @@ has the steps and more settings.
 | `RARCANE_MCP_GOOGLE_CLIENT_SECRET` | empty | The client secret from Google |
 | `RARCANE_MCP_TOKEN_ENCRYPTION_KEY` | empty | Required. 64 hex digits: create them with `openssl rand -hex 32`, store them with your secrets and don't change them |
 | `RARCANE_MCP_AUTH_ADMIN_EMAIL` | empty | The Google account that may sign in |
-| `RARCANE_MCP_AUTH_SQLITE_PATH` | `~/.labby/auth.db` | Where sign-ins are stored |
-| `RARCANE_MCP_AUTH_KEY_PATH` | `~/.labby/auth-jwt.pem` | The key that signs them |
+| `RARCANE_MCP_AUTH_SQLITE_PATH` | `~/.rarcane/auth.db` | Where sign-ins are stored |
+| `RARCANE_MCP_AUTH_KEY_PATH` | `~/.rarcane/auth-jwt.pem` | The key that signs them |
 
 ### npm package
 
@@ -446,18 +445,13 @@ You need the files of this repo and Docker.
    `RARCANE_MCP_TOKEN`: `openssl rand -hex 32` makes one. Inside the container, `localhost`
    is the container. For an Arcane on the same computer, use
    `http://host.docker.internal:<port>`.
-2. Say where the container should listen. The two addresses under `ports` in
-   `docker-compose.prod.yml` are from another setup, and Docker can't start with them on
-   your computer. Put your own there. For this computer only, use this one line:
+2. Only this computer can reach the container. To let others in, set this computer's own
+   address in `.env`, in both of these:
 
-   ```yaml
-   ports:
-     - "127.0.0.1:40110:40110/tcp"
+   ```bash
+   RARCANE_MCP_BIND_ADDRESS=192.168.1.5
+   RARCANE_MCP_ALLOWED_HOSTS=192.168.1.5
    ```
-
-   To let other computers in, use this computer's own address instead of `127.0.0.1`. Also
-   add that address to `RARCANE_MCP_ALLOWED_HOSTS` in `.env`, such as `192.168.1.5`, or
-   rarcane refuses them.
 3. Create the Docker network once, and the folder for its data. The container runs as user
    and group 1000, so they must be able to write to it.
 
@@ -479,24 +473,18 @@ You need the files of this repo and Docker.
    curl -sf http://127.0.0.1:40110/health
    ```
 
-Always name `docker-compose.prod.yml`. The file `docker-compose.yml` doesn't work at the
-moment, so a plain `docker compose up` and the `just docker-*` commands fail.
+To build and start it in one step, use `docker compose up --build -d`. That uses
+`docker-compose.yml`, which has the same settings.
 
 With a password, apps can only look at your containers.
 [Who can use it](#who-can-use-it) says how to allow changes.
 
-For sign-in with Google in a container, also set `RARCANE_MCP_AUTH_SQLITE_PATH=/data/auth.db`
-and `RARCANE_MCP_AUTH_KEY_PATH=/data/auth-jwt.pem`. The container can't write anywhere else.
 To use another Docker network than `mcp`, set `DOCKER_NETWORK`.
 
 ## When something goes wrong
 
-Start with `rarcane doctor`. It checks your settings and the connection. You can ignore
-"Binary in PATH" if you use `npx`. "Upstream reachable" means Arcane: it only says whether
+Start with `rarcane doctor`. It checks your settings and the connection. "Upstream reachable" means Arcane: it only says whether
 something answers at that address, not whether your key is right.
-
-`rarcane setup check` always asks for `RARCANE_MCP_TOKEN`. You don't need one on your own
-computer.
 
 | What you see | Why | What to do |
 |---|---|---|
@@ -525,7 +513,7 @@ CLI shim      (src/cli.rs)          argv -> service -> stdout
 
 The app and the command line use the same `ArcaneService`, so they follow the same rules.
 `src/actions.rs` is the list of everything rarcane can do. [Where things
-are](docs/ARCHITECTURE.md) has more.
+are](https://github.com/dinglebear-ai/rarcane/blob/main/docs/ARCHITECTURE.md) has more.
 
 It uses the addresses of
 [Arcane 3.6.0](https://github.com/getarcaneapp/arcane/tree/v3.6.0/backend/internal). With
@@ -544,7 +532,7 @@ npm --prefix packages/arcane-rmcp run check
 just template-check
 ```
 
-None of these need an Arcane server. [Tests](docs/TESTING.md) says more.
+None of these need an Arcane server. [Tests](https://github.com/dinglebear-ai/rarcane/blob/main/docs/TESTING.md) says more.
 
 ### Files that change together
 
@@ -592,15 +580,15 @@ More MCP servers from Dinglebear:
 
 ## More docs
 
-- [All docs](docs/README.md)
-- [Quickstart](docs/QUICKSTART.md), step by step.
-- [Sign-in with Google](docs/AUTH.md).
-- [Every tool](docs/API.md), and what it needs.
-- [The skill](plugins/rarcane/skills/rarcane/SKILL.md) that teaches an assistant to use it.
+- [All docs](https://github.com/dinglebear-ai/rarcane/blob/main/docs/README.md)
+- [Quickstart](https://github.com/dinglebear-ai/rarcane/blob/main/docs/QUICKSTART.md), step by step.
+- [Sign-in with Google](https://github.com/dinglebear-ai/rarcane/blob/main/docs/AUTH.md).
+- [Every tool](https://github.com/dinglebear-ai/rarcane/blob/main/docs/API.md), and what it needs.
+- [The skill](https://github.com/dinglebear-ai/rarcane/blob/main/plugins/rarcane/skills/rarcane/SKILL.md) that teaches an assistant to use it.
 
 ## License
 
-The parts written by Dinglebear are licensed under [AGPL-3.0-only](LICENSE). If your
+The parts written by Dinglebear are licensed under [AGPL-3.0-only](https://github.com/dinglebear-ai/rarcane/blob/main/LICENSE). If your
 organization needs other terms, you can get a separate commercial license. Code from
 others keeps its own license. See
 [LICENSING.md](https://github.com/dinglebear-ai/rarcane/blob/main/LICENSING.md).

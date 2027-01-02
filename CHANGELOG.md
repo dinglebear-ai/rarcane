@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
                Format: ## [X.Y.Z] — YYYY-MM-DD
                Use Added / Changed / Deprecated / Removed / Fixed / Security headers. -->
 
+## [Unreleased]
+
+### Fixed
+
+- The install script works when you pipe it from `curl` into `bash`, as the README says. It stopped with "unbound variable".
+- `docker-compose.prod.yml` opens the port for your own computer, or at `RARCANE_MCP_BIND_ADDRESS`. It used two addresses that Docker refuses on any other computer.
+- `docker-compose.yml` starts again.
+- `setup repair` changes only its own settings in `.env`. It used to drop every other line, such as `RARCANE_MCP_ALLOWED_HOSTS`.
+- `setup check` no longer asks for a password when only your own computer can reach rarcane.
+- `doctor` no longer fails because `rarcane` isn't in PATH. It isn't needed there with npx or Docker.
+- Sign-in with Google reads its settings from `config.toml` too.
+- New sign-ins are kept in `~/.rarcane`. Files that an older version left in `~/.labby` stay in use.
+
 ## [0.5.0](https://github.com/dinglebear-ai/rarcane/compare/v0.4.4...v0.5.0) (2027-01-01)
 
 

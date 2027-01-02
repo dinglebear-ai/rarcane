@@ -17,6 +17,7 @@ pub mod cli;
 pub mod config;
 pub mod logging;
 pub mod mcp;
+pub mod oauth;
 pub mod server;
 pub mod token_limit;
 
