@@ -264,12 +264,16 @@ impl Config {
         let mut config = Config::default();
 
         // Search for config.toml in priority order (§25: appdata convention):
-        //   1. config.toml in the data folder: ~/.rarcane, or /data in a container
+        //   1. ~/.rarcane/config.toml. In a container that isn't /data/config.toml
         //   2. ./config.toml, for local development
         let candidate_paths = {
             let mut paths = vec![];
-            if let Ok(data_dir) = default_data_dir() {
-                paths.push(data_dir.join("config.toml"));
+            if let Some(home) = std::env::var_os("HOME") {
+                paths.push(
+                    std::path::PathBuf::from(home)
+                        .join(SERVICE_HOME_DIRNAME)
+                        .join("config.toml"),
+                );
             }
             paths.push(std::path::PathBuf::from("config.toml"));
             paths

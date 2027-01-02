@@ -9,12 +9,13 @@ updated: "2027-01-02"
 rarcane looks in these places. What comes later wins:
 
 1. The defaults below.
-2. `~/.rarcane/config.toml`, or `/data/config.toml` in a container. Without that file,
-   `config.toml` in the folder you start rarcane from.
+2. `~/.rarcane/config.toml`. Without that file, `config.toml` in the folder you start
+   rarcane from.
 3. `~/.rarcane/.env`, or `/data/.env` in a container.
 4. Environment variables.
 
-rarcane won't start if the `.env` file is a symlink.
+rarcane won't start if the `.env` file is a symlink. In a container, use environment
+variables or the `.env` file: it doesn't look for `/data/config.toml`.
 
 Keep keys and passwords in the `.env` file, and the rest in either.
 
