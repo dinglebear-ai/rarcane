@@ -33,11 +33,13 @@ ARG TARGETARCH
 
 # Install build dependencies.
 # pkg-config and libssl-dev are needed for openssl-sys (used by reqwest/lab-auth).
+# No versions here: Debian drops a version as soon as a security fix replaces it,
+# and then the image no longer builds. The base images are pinned by digest.
 # TEMPLATE: Add other system deps your crates need (e.g. libpq-dev for postgres).
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-      pkg-config=1.8.1-1 \
-      libssl-dev=3.0.20-1~deb12u2 && \
+      pkg-config \
+      libssl-dev && \
     rm -rf /var/lib/apt/lists/*
 
 # ── Dependency caching layer ──────────────────────────────────────────────────
@@ -84,9 +86,9 @@ FROM debian:bookworm-slim@sha256:7b140f374b289a7c2befc338f42ebe6441b7ea838a042bb
 #           entrypoint.sh accordingly.
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-      ca-certificates=20230311+deb12u1 \
-      curl=7.88.1-10+deb12u15 \
-      gosu=1.14-1+b10 && \
+      ca-certificates \
+      curl \
+      gosu && \
     rm -rf /var/lib/apt/lists/*
 
 # TEMPLATE: Replace "rarcane" with your binary name in both COPY and target path.
